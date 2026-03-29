@@ -67,6 +67,12 @@ Helpers and payload data reload on every preview. Edit → Save → Listen. No r
 ### 📖 SSML Reference Panel
 Built-in interactive documentation with every Polly SSML tag, examples, and copy buttons.
 
+### 🎛️ Prosody Demo & Red Room Reverser
+Interactive prosody playground with pitch/rate/volume sliders. Includes a Red Room Reverser effect with preset Twin Peaks quotes.
+
+### 📚 Auto-Generated Helper Docs
+OpenAPI-style documentation panel auto-generated from your helper files. Includes parameter tables, "Try It" with live execution, "Run & Speak" with Polly playback, and multi-file support.
+
 ### 🎛️ Playback Controls
 Speed up or slow down audio from 0.25x to 2.0x directly in the preview panel.
 
@@ -154,6 +160,16 @@ Hit **`Ctrl+Shift+Space`** — done.
 
 > Also available via **Command Palette** (`Ctrl+Shift+P` → "IVR Preview") and **right-click context menu**.
 
+### Additional Commands
+
+| Action | Command Palette |
+|:---|:---|
+| **Prosody Demo & Red Room Reverser** | `IVR Preview: Prosody Demo & Red Room Reverser` |
+| **Helper Documentation** | `IVR Preview: Helper Documentation` |
+| **SSML Reference** | `IVR Preview: SSML Reference` |
+| **Change Voice** | `IVR Preview: Change Voice` |
+| **Reload Payload & Helpers** | `IVR Preview: Reload Payload & Helpers` |
+
 ---
 
 ## 🧩 Built-in Helpers
@@ -181,12 +197,21 @@ The bundled `ivr-helpers.js` gives you these out of the box:
 
 Helpers are **hot-reloaded on every preview** — edit, save, preview. String returns are auto-wrapped in `SafeString` so SSML tags pass through cleanly.
 
-<details>
-<summary><strong>Pattern A — Export object (recommended)</strong></summary>
+### Self-Documenting Format
+
+Use structured JSDoc tags so the **Helper Documentation** panel can auto-generate OpenAPI-style docs with parameter tables, examples, and "Try It" sections:
 
 ```js
-// ivr-helpers.js
 module.exports = {
+  /**
+   * Render a dollar amount with Polly-friendly spoken formatting.
+   *
+   * @category SSML
+   * @param {number} amount - The dollar amount to speak
+   * @returns {string} SSML markup with spoken dollar/cent values
+   * @example {{speakCurrency 247.50}}
+   * @output <say-as interpret-as="cardinal">247</say-as> dollars and <say-as interpret-as="cardinal">50</say-as> cents
+   */
   speakCurrency(amount) {
     const num = parseFloat(amount);
     if (isNaN(num)) return amount;
@@ -198,14 +223,52 @@ module.exports = {
     }
     return `<say-as interpret-as="cardinal">${dollars}</say-as> dollars`;
   },
+};
+```
 
-  pause(ms) {
-    return `<break time="${ms}ms"/>`;
-  },
+#### Supported Tags
 
-  speakPhone(phone) {
-    return `<say-as interpret-as="telephone">${phone}</say-as>`;
-  }
+| Tag | Purpose | Example |
+|:---|:---|:---|
+| `@category` | Groups helpers into tabs | `@category SSML` |
+| `@param {type} name` | Parameter with type and description | `@param {number} amount - The dollar amount` |
+| `@returns {type}` | Return type and description | `@returns {string} SSML markup` |
+| `@example` | Usage example (Handlebars syntax) | `@example {{speakCurrency 247.50}}` |
+| `@output` | Expected output (paired with `@example`) | `@output 247 dollars and 50 cents` |
+
+Multiple `@example` / `@output` pairs are supported per helper.
+
+### Multiple Helper Files
+
+Load helpers from one or more files:
+
+```jsonc
+{
+  // Single file
+  "ivrPreview.helpersFile": "./ivr-helpers.js",
+
+  // Multiple files
+  "ivrPreview.helpersFile": [
+    "./ivr-helpers.js",
+    "./custom-helpers.js",
+    "./lib/formatting-helpers.js"
+  ]
+}
+```
+
+You can also add files on-the-fly from the **Helper Documentation** panel using the **"+ Add File"** button, or remove loaded files with the **x** on each file chip.
+
+If no helpers file is configured, a file picker opens automatically.
+
+### Export Patterns
+
+<details>
+<summary><strong>Pattern A — Export object (recommended)</strong></summary>
+
+```js
+module.exports = {
+  speakCurrency(amount) { /* ... */ },
+  pause(ms) { /* ... */ },
 };
 ```
 
@@ -215,44 +278,26 @@ module.exports = {
 <summary><strong>Pattern B — Register with Handlebars instance</strong></summary>
 
 ```js
-// ivr-helpers.js
 module.exports = (Handlebars) => {
   Handlebars.registerHelper('speakCurrency', (amount) => { /* ... */ });
-  Handlebars.registerHelper('pause', (ms) => { /* ... */ });
 };
 ```
 
 </details>
 
-### Using Custom Helpers
+<details>
+<summary><strong>Wrapping existing helpers</strong></summary>
 
-Already have helpers in your IVR system? Point the extension at them — no rewrite needed.
-
-**Step 1** — Set the path in your workspace settings:
-
-```jsonc
-{
-  "ivrPreview.helpersFile": "./path/to/your-helpers.js"
-}
-```
-
-**Step 2** — Make sure the file exports in one of the two patterns above. If your helpers are already a standalone module that exports an object or a registration function, it works as-is.
-
-If your helpers are wired into a larger app (e.g. registered during startup), create a thin wrapper:
+If your helpers are wired into a larger app, create a thin wrapper:
 
 ```js
-// ivr-helpers.js — wrapper for custom helpers
-const { speakCurrency, speakDate, routeMenu } = require('./lib/ivr/helpers');
-const { formatAccount, formatSSN } = require('./lib/formatting');
+const { speakCurrency, speakDate } = require('./lib/ivr/helpers');
+const { formatAccount } = require('./lib/formatting');
 
-module.exports = {
-  speakCurrency,
-  speakDate,
-  routeMenu,
-  formatAccount,
-  formatSSN,
-};
+module.exports = { speakCurrency, speakDate, formatAccount };
 ```
+
+</details>
 
 > [!TIP]
 > The helpers file is hot-reloaded on every preview — no extension restart needed. You can iterate on helpers and hear the result immediately.
@@ -277,6 +322,43 @@ Standard JSON — every key becomes a Handlebars variable:
 ```
 
 Use in templates as `{{callerName}}`, `{{{speakCurrency balance}}}`, etc.
+
+---
+
+## 🎛️ Prosody Demo & Red Room Reverser
+
+Run **`IVR Preview: Prosody Demo & Red Room Reverser`** from the Command Palette to open an interactive panel with:
+
+- **Playground** — Sliders for pitch, rate, and volume that generate Polly-ready SSML in real time. Click "Speak with Polly" to hear the result using your configured voice and credentials.
+- **Prosody Examples** — Pitch (semitones, percentage, constants), rate (relative, absolute, constants), and volume (decibels, constants) with individual "Polly" play buttons.
+- **Combined Examples** — Whisper effects, announcement tones, and other creative combinations.
+- **Red Room Reverser** — Recreate the eerie reversed-speech effect:
+  - **Simple Reverse** — Polly speaks normally, audio is reversed
+  - **Phonetic Red Room** — Text is reversed, Polly speaks it, audio is flipped back (closest to the real technique)
+  - **Reversed Speech Only** — Polly speaks the reversed text as-is
+  - Prosody overlays: Creepy, Whisper, Deep, Ethereal
+  - Preset Twin Peaks quotes ready to play
+- **Quick Reference** — All prosody value formats in one table.
+
+---
+
+## 📚 Helper Documentation
+
+Run **`IVR Preview: Helper Documentation`** from the Command Palette to generate an OpenAPI-style docs panel from your helper files:
+
+- **Search** — Instant filter by helper name
+- **Category Tabs** — Auto-grouped by `@category` tags (SSML, Conditional, Utility)
+- **Parameter Tables** — Name, type, required/optional, description
+- **Example Pairs** — Input and expected output side by side, click to copy
+- **Try It** — Enter values and click "Run" to execute the helper live
+- **Run & Speak** — Execute the helper and send the SSML output to Polly for playback
+- **Copy Usage** — Copy the Handlebars syntax (`{{speakPhone phone}}`)
+- **Copy Raw SSML** — Copy the raw SSML output template
+- **Multi-file Support** — Load multiple helper files, add/remove on the fly
+- **Auto-refresh** — Panel updates when you save changes to helper files
+- **Source File Badges** — See which file each helper comes from
+
+See [Custom Helpers](#%EF%B8%8F-custom-helpers) for the self-documenting JSDoc format.
 
 ---
 
@@ -370,7 +452,7 @@ When rendered output starts with `<speak>`, IVR Preview automatically sends it a
 | Setting | Default | Description |
 |:---|:---:|:---|
 | `ivrPreview.payloadFile` | `./ivr-payload.json` | Path to JSON payload (relative to workspace root) |
-| `ivrPreview.helpersFile` | `""` | Path to Handlebars helpers JS file |
+| `ivrPreview.helpersFile` | `""` | Path(s) to helpers JS file(s) — string or array |
 | `ivrPreview.aws.region` | `us-east-1` | AWS region |
 | `ivrPreview.aws.voiceId` | `Joanna` | Polly voice ID |
 | `ivrPreview.aws.engine` | `neural` | `neural` · `standard` · `long-form` · `generative` |

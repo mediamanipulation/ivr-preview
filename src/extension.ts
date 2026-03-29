@@ -16,7 +16,7 @@ import {
 
 interface IvrConfig {
   payloadFile: string;
-  helpersFile: string;
+  helpersFile: string | string[];
   region: string;
   voiceId: string;
   engine: string;
@@ -73,6 +73,12 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('ivrPreview.ssmlReference', () =>
       showSsmlReference(context)
+    ),
+    vscode.commands.registerCommand('ivrPreview.prosodyDemo', () =>
+      showProsodyDemo(context)
+    ),
+    vscode.commands.registerCommand('ivrPreview.helperDocs', () =>
+      showHelperDocs(context)
     )
   );
 }
@@ -1010,4 +1016,1273 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+// ─── Helper Documentation Panel ──────────────────────────────────────────────
+
+interface ParsedParam {
+  name: string;
+  type: string;
+  description: string;
+  required: boolean;
+}
+
+interface ParsedExample {
+  input: string;
+  output: string;
+}
+
+interface ParsedHelper {
+  name: string;
+  params: string[];
+  description: string;
+  example: string;
+  isBlock: boolean;
+  category: string;
+  paramDetails: ParsedParam[];
+  returns: string;
+  returnsType: string;
+  examples: ParsedExample[];
+}
+
+function parseHelperFile(filePath: string): { helpers: ParsedHelper[]; rawSource: string } {
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const helpers: ParsedHelper[] = [];
+
+  const jsdocFnRegex = /\/\*\*([\s\S]*?)\*\/\s*(\w+)\s*\(([^)]*)\)/g;
+  let match;
+
+  while ((match = jsdocFnRegex.exec(raw)) !== null) {
+    const jsdoc = match[1];
+    const name = match[2];
+    const paramsRaw = match[3];
+
+    const lines = jsdoc.split('\n').map((l: string) => l.replace(/^\s*\*\s?/, '').trim()).filter((l: string) => l);
+
+    // Params from signature (backward compat)
+    const params = paramsRaw.split(',').map((p: string) => p.trim()).filter((p: string) => p && p !== 'options');
+    const isBlock = paramsRaw.includes('options');
+
+    // Description: lines that don't start with @
+    const descLines = lines.filter((l: string) => !l.startsWith('@'));
+    const description = descLines.join(' ');
+
+    // @category
+    const catLine = lines.find((l: string) => l.startsWith('@category'));
+    const category = catLine ? catLine.replace(/^@category\s+/, '').trim() : '';
+
+    // @param {type} name - description
+    const paramDetails: ParsedParam[] = [];
+    for (const l of lines) {
+      const pm = l.match(/^@param\s+\{(\w+)\}\s+(\[?\w+\]?)\s*-?\s*(.*)$/);
+      if (pm) {
+        const isOptional = pm[2].startsWith('[');
+        paramDetails.push({
+          type: pm[1],
+          name: pm[2].replace(/[\[\]]/g, ''),
+          description: pm[3].trim(),
+          required: !isOptional,
+        });
+      }
+    }
+
+    // @returns {type} description
+    const retLine = lines.find((l: string) => l.startsWith('@returns') || l.startsWith('@return'));
+    let returns = '';
+    let returnsType = '';
+    if (retLine) {
+      const rm = retLine.match(/^@returns?\s+\{(\w+)\}\s*(.*)$/);
+      if (rm) { returnsType = rm[1]; returns = rm[2].trim(); }
+      else { returns = retLine.replace(/^@returns?\s+/, '').trim(); }
+    }
+
+    // @example / @output pairs
+    const examples: ParsedExample[] = [];
+    let lastExample = '';
+    for (const l of lines) {
+      if (l.startsWith('@example')) {
+        lastExample = l.replace(/^@example\s+/, '').trim();
+      } else if (l.startsWith('@output') && lastExample) {
+        examples.push({ input: lastExample, output: l.replace(/^@output\s+/, '').trim() });
+        lastExample = '';
+      }
+    }
+    if (lastExample) { examples.push({ input: lastExample, output: '' }); }
+
+    // Legacy example field
+    const exampleLines = lines.filter((l: string) => l.startsWith('@example')).map((l: string) => l.replace(/^@example\s+/, '').trim());
+    const example = exampleLines.join('\n');
+
+    helpers.push({ name, params, description, example, isBlock, category, paramDetails, returns, returnsType, examples });
+  }
+
+  // Bare functions without JSDoc
+  const bareFnRegex = /^\s+(\w+)\s*\(([^)]*)\)\s*\{/gm;
+  while ((match = bareFnRegex.exec(raw)) !== null) {
+    const name = match[1];
+    if (helpers.find(h => h.name === name)) { continue; }
+    const paramsRaw = match[2];
+    const params = paramsRaw.split(',').map((p: string) => p.trim()).filter((p: string) => p && p !== 'options');
+    const isBlock = paramsRaw.includes('options');
+    helpers.push({ name, params, description: '', example: '', isBlock, category: '', paramDetails: [], returns: '', returnsType: '', examples: [] });
+  }
+
+  return { helpers, rawSource: raw };
+}
+
+let helperDocsPanel: vscode.WebviewPanel | undefined;
+let loadedHelperPaths: string[] = [];
+const helperWatchers: vscode.FileSystemWatcher[] = [];
+
+interface MultiFileResult {
+  allHelpers: ParsedHelper[];
+  fileMap: { filePath: string; fileName: string; helpers: ParsedHelper[]; rawSource: string }[];
+}
+
+function resolveHelperPaths(cfg: IvrConfig, workspaceRoot: string): string[] {
+  const paths: string[] = [];
+
+  // From settings — string or array
+  const setting = cfg.helpersFile;
+  if (setting) {
+    const entries = Array.isArray(setting) ? setting : [setting];
+    for (const entry of entries) {
+      if (typeof entry === 'string' && entry.trim()) {
+        const resolved = path.resolve(workspaceRoot, entry.trim());
+        if (fs.existsSync(resolved) && !paths.includes(resolved)) {
+          paths.push(resolved);
+        }
+      }
+    }
+  }
+
+  // Auto-detect common filenames if nothing configured
+  if (paths.length === 0) {
+    const candidates = ['ivr-helpers.js', 'helpers.js', 'handlebars-helpers.js'];
+    for (const c of candidates) {
+      const p = path.resolve(workspaceRoot, c);
+      if (fs.existsSync(p) && !paths.includes(p)) { paths.push(p); }
+    }
+  }
+
+  return paths;
+}
+
+function parseMultipleFiles(filePaths: string[]): MultiFileResult {
+  const fileMap: MultiFileResult['fileMap'] = [];
+  const allHelpers: ParsedHelper[] = [];
+
+  for (const fp of filePaths) {
+    const { helpers, rawSource } = parseHelperFile(fp);
+    // Tag each helper with its source file
+    for (const h of helpers) {
+      (h as ParsedHelper & { sourceFile?: string }).sourceFile = path.basename(fp);
+    }
+    fileMap.push({ filePath: fp, fileName: path.basename(fp), helpers, rawSource });
+    allHelpers.push(...helpers);
+  }
+
+  return { allHelpers, fileMap };
+}
+
+function refreshDocsPanel() {
+  if (!helperDocsPanel) { return; }
+  const result = parseMultipleFiles(loadedHelperPaths);
+  helperDocsPanel.webview.html = buildHelperDocsHtml(result.allHelpers, loadedHelperPaths, result.fileMap);
+}
+
+function setupWatchers(context: vscode.ExtensionContext) {
+  // Dispose old watchers
+  for (const w of helperWatchers) { w.dispose(); }
+  helperWatchers.length = 0;
+
+  for (const fp of loadedHelperPaths) {
+    const w = vscode.workspace.createFileSystemWatcher(fp);
+    w.onDidChange(refreshDocsPanel);
+    w.onDidCreate(refreshDocsPanel);
+    helperWatchers.push(w);
+    context.subscriptions.push(w);
+  }
+}
+
+async function showHelperDocs(context: vscode.ExtensionContext) {
+  const cfg = getConfig();
+  const workspaceRoot = getWorkspaceRoot();
+
+  if (!workspaceRoot) {
+    vscode.window.showErrorMessage('IVR Preview: No workspace folder open.');
+    return;
+  }
+
+  // Resolve paths from settings + auto-detect
+  loadedHelperPaths = resolveHelperPaths(cfg, workspaceRoot);
+
+  // If nothing found, prompt to pick a file
+  if (loadedHelperPaths.length === 0) {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: true,
+      filters: { 'JavaScript': ['js'] },
+      openLabel: 'Select Helper File(s)',
+      defaultUri: vscode.Uri.file(workspaceRoot),
+    });
+    if (!picked || picked.length === 0) { return; }
+    loadedHelperPaths = picked.map(u => u.fsPath);
+  }
+
+  const result = parseMultipleFiles(loadedHelperPaths);
+
+  if (helperDocsPanel) {
+    helperDocsPanel.webview.html = buildHelperDocsHtml(result.allHelpers, loadedHelperPaths, result.fileMap);
+    helperDocsPanel.reveal(vscode.ViewColumn.Beside);
+    return;
+  }
+
+  helperDocsPanel = vscode.window.createWebviewPanel(
+    'ivrHelperDocs',
+    '📚 Helper Documentation',
+    vscode.ViewColumn.Beside,
+    { enableScripts: true, retainContextWhenHidden: true }
+  );
+
+  helperDocsPanel.onDidDispose(() => { helperDocsPanel = undefined; }, null, context.subscriptions);
+  helperDocsPanel.webview.html = buildHelperDocsHtml(result.allHelpers, loadedHelperPaths, result.fileMap);
+
+  // Handle messages from the webview
+  helperDocsPanel.webview.onDidReceiveMessage(
+    async (msg: { type: string; helperName: string; args: string[] }) => {
+      // "Add File" button in webview
+      if (msg.type === 'addFile') {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectMany: true,
+          filters: { 'JavaScript': ['js'] },
+          openLabel: 'Add Helper File(s)',
+          defaultUri: vscode.Uri.file(workspaceRoot),
+        });
+        if (picked && picked.length > 0) {
+          for (const u of picked) {
+            if (!loadedHelperPaths.includes(u.fsPath)) {
+              loadedHelperPaths.push(u.fsPath);
+            }
+          }
+          setupWatchers(context);
+          refreshDocsPanel();
+        }
+        return;
+      }
+
+      // "Remove File" button
+      if (msg.type === 'removeFile') {
+        const fpToRemove = (msg as unknown as { filePath: string }).filePath;
+        loadedHelperPaths = loadedHelperPaths.filter(p => p !== fpToRemove);
+        setupWatchers(context);
+        refreshDocsPanel();
+        return;
+      }
+
+      // Try helper / Try & Speak
+      if (msg.type === 'tryHelper' || msg.type === 'tryAndSpeak') {
+        // Find which file has this helper
+        let helperFn: ((...a: unknown[]) => unknown) | null = null;
+        for (const fp of loadedHelperPaths) {
+          try {
+            delete require.cache[require.resolve(fp)];
+            const mod = require(fp);
+            if (typeof mod === 'object' && typeof mod[msg.helperName] === 'function') {
+              helperFn = mod[msg.helperName];
+              break;
+            }
+          } catch { /* skip */ }
+        }
+
+        if (!helperFn) {
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result: null, error: 'Helper not found in any loaded file' });
+          return;
+        }
+
+        try {
+          const result = String(helperFn(...msg.args));
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result, error: null });
+
+          if (msg.type === 'tryAndSpeak') {
+            const cfg2 = getConfig();
+            const pollyConfig2: ConstructorParameters<typeof PollyClient>[0] = { region: cfg2.region };
+            if (cfg2.accessKeyId && cfg2.secretAccessKey) {
+              pollyConfig2.credentials = { accessKeyId: cfg2.accessKeyId, secretAccessKey: cfg2.secretAccessKey };
+            }
+            const polly2 = new PollyClient(pollyConfig2);
+            const ssmlText = '<speak>' + result + '</speak>';
+            const cmd2 = new SynthesizeSpeechCommand({
+              Text: ssmlText, TextType: 'ssml' as TextType, VoiceId: cfg2.voiceId as VoiceId,
+              Engine: cfg2.engine as Engine, OutputFormat: 'mp3' as OutputFormat, LanguageCode: cfg2.languageCode as LanguageCode,
+            });
+            try {
+              const resp2 = await polly2.send(cmd2);
+              if (resp2.AudioStream) {
+                const chunks2: Uint8Array[] = [];
+                for await (const chunk of resp2.AudioStream as AsyncIterable<Uint8Array>) { chunks2.push(chunk); }
+                helperDocsPanel?.webview.postMessage({ type: 'speakResult', helperName: msg.helperName, audio: Buffer.concat(chunks2).toString('base64') });
+              }
+            } catch (pollyErr) {
+              helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result: null, error: 'Polly: ' + (pollyErr as Error).message });
+            }
+          }
+        } catch (err) {
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result: null, error: (err as Error).message });
+        }
+      }
+    },
+    undefined,
+    context.subscriptions
+  );
+
+  setupWatchers(context);
+}
+
+function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileMap: MultiFileResult['fileMap']): string {
+  const fileName = filePaths.map(p => path.basename(p)).join(', ');
+
+  // Group by @category, fall back to auto-detect
+  const categoryMap = new Map<string, ParsedHelper[]>();
+  for (const h of helpers) {
+    const cat = h.category || (h.isBlock ? 'Conditional' : 'Utility');
+    if (!categoryMap.has(cat)) { categoryMap.set(cat, []); }
+    categoryMap.get(cat)!.push(h);
+  }
+  const categories = Array.from(categoryMap.keys());
+
+  // Category colors/icons
+  const catMeta: Record<string, { color: string; icon: string }> = {
+    'SSML': { color: 'var(--green)', icon: '&#128266;' },
+    'Conditional': { color: 'var(--purple)', icon: '&#128256;' },
+    'Utility': { color: 'var(--accent)', icon: '&#128295;' },
+  };
+  function getCatMeta(cat: string) { return catMeta[cat] || { color: 'var(--fg)', icon: '&#9679;' }; }
+
+  // Type badge colors
+  function typeBadge(t: string): string {
+    if (!t) { return ''; }
+    const colors: Record<string, string> = { string: 'var(--green)', number: 'var(--blue)', boolean: 'var(--purple)' };
+    const c = colors[t.toLowerCase()] || 'var(--fg)';
+    return '<span class="type-badge" style="color:' + c + ';border-color:' + c + '33;background:' + c + '15">' + escapeHtml(t) + '</span>';
+  }
+
+  // Render param table
+  function renderParamTable(h: ParsedHelper): string {
+    if (h.paramDetails.length === 0 && h.params.length === 0) { return ''; }
+    const rows: string[] = [];
+    if (h.paramDetails.length > 0) {
+      for (const p of h.paramDetails) {
+        rows.push('<tr><td><code>' + escapeHtml(p.name) + '</code></td><td>' + typeBadge(p.type) + '</td><td>' + (p.required ? '<span style="color:var(--orange)">required</span>' : '<span style="opacity:0.4">optional</span>') + '</td><td>' + escapeHtml(p.description) + '</td></tr>');
+      }
+    } else {
+      for (const p of h.params) {
+        rows.push('<tr><td><code>' + escapeHtml(p) + '</code></td><td></td><td></td><td></td></tr>');
+      }
+    }
+    return '<div class="param-section"><div class="section-label">Parameters</div><table class="param-table"><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Description</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+
+  // Render examples
+  function renderExamples(h: ParsedHelper): string {
+    if (h.examples.length === 0 && !h.example) { return ''; }
+    const rows: string[] = [];
+    if (h.examples.length > 0) {
+      for (const ex of h.examples) {
+        rows.push('<div class="example-pair"><div class="ex-col"><div class="section-label">Input</div><pre class="copyable" onclick="copyPre(this)">' + escapeHtml(ex.input) + '</pre></div>' + (ex.output ? '<div class="ex-col"><div class="section-label">Output</div><pre class="ex-output">' + escapeHtml(ex.output) + '</pre></div>' : '') + '</div>');
+      }
+    } else if (h.example) {
+      rows.push('<div class="example-pair"><div class="ex-col"><div class="section-label">Usage</div><pre class="copyable" onclick="copyPre(this)">' + escapeHtml(h.example) + '</pre></div></div>');
+    }
+    return rows.join('');
+  }
+
+  // Render try-it section
+  function renderTryIt(h: ParsedHelper): string {
+    if (h.isBlock) { return ''; } // Block helpers need template context, skip for now
+    const inputs: string[] = [];
+    if (h.paramDetails.length > 0) {
+      for (const p of h.paramDetails) {
+        inputs.push('<div class="try-input-group"><label>' + escapeHtml(p.name) + ' <span style="opacity:0.4">(' + escapeHtml(p.type) + ')</span></label><input type="text" class="try-input" data-param="' + escapeHtml(p.name) + '" placeholder="' + escapeHtml(p.description || p.name) + '" /></div>');
+      }
+    } else {
+      for (const p of h.params) {
+        inputs.push('<div class="try-input-group"><label>' + escapeHtml(p) + '</label><input type="text" class="try-input" placeholder="' + escapeHtml(p) + '" /></div>');
+      }
+    }
+    return '<div class="try-section" id="try-' + h.name + '">' +
+      '<div class="section-label">Try It</div>' +
+      '<div class="try-inputs">' + inputs.join('') + '</div>' +
+      '<div class="try-btn-row">' +
+      '<button class="try-btn" onclick="tryHelper(\'' + h.name + '\')">Run</button>' +
+      '<button class="try-btn speak-btn" onclick="tryAndSpeak(\'' + h.name + '\')">&#9654; Run &amp; Speak</button>' +
+      '</div>' +
+      '<div class="try-result" id="result-' + h.name + '" style="display:none"></div>' +
+      '<audio id="audio-' + h.name + '" style="display:none"></audio>' +
+      '</div>';
+  }
+
+  // Build raw SSML template string with {{param}} placeholders for copy
+  function getRawTemplate(h: ParsedHelper): string {
+    if (h.examples.length > 0 && h.examples[0].output) {
+      // Use first example output as the template pattern, replacing literal values with {{param}} placeholders
+      return h.examples[0].output;
+    }
+    // Fallback: just the handlebars call
+    return '{{' + h.name + (h.params.length ? ' ' + h.params.join(' ') : '') + '}}';
+  }
+
+  // Render a helper card
+  function renderCard(h: ParsedHelper): string {
+    const sig = h.isBlock ? '{{#' + h.name + (h.params.length ? ' ' + h.params.join(' ') : '') + '}}' : '{{' + h.name + (h.params.length ? ' ' + h.params.join(' ') : '') + '}}';
+    const copyText = h.isBlock ? sig + '...{{/' + h.name + '}}' : sig;
+    const badge = h.isBlock ? '<span class="badge block-badge">Block</span>' : '<span class="badge inline-badge">Inline</span>';
+    const retBadge = h.returnsType ? typeBadge(h.returnsType) : '';
+    const copyBtn = '<button class="copy-btn" onclick="copySnippet(this, \'' + escapeHtml(copyText).replace(/'/g, '\\&#039;') + '\')">Copy Usage</button>';
+
+    // "Copy Raw" — copies the raw SSML output template
+    const rawTemplate = getRawTemplate(h);
+    const srcFile = (h as ParsedHelper & { sourceFile?: string }).sourceFile;
+    const srcBadge = srcFile ? '<span class="source-file-badge">' + escapeHtml(srcFile) + '</span>' : '';
+    const copyRawBtn = (h.examples.length > 0 && h.examples[0].output)
+      ? '<button class="copy-btn copy-raw-btn" onclick="copySnippet(this, \'' + escapeHtml(rawTemplate).replace(/'/g, '\\&#039;').replace(/"/g, '&quot;') + '\')">Copy Raw SSML</button>'
+      : '';
+
+    let card = '<div class="helper-card" id="helper-' + h.name + '" data-name="' + h.name + '" data-cat="' + escapeHtml(h.category || (h.isBlock ? 'Conditional' : 'Utility')) + '">';
+    card += '<div class="helper-header"><span class="helper-name">' + escapeHtml(sig) + '</span>' + srcBadge + badge + retBadge + copyBtn + copyRawBtn + '</div>';
+    card += h.description ? '<p class="helper-desc">' + escapeHtml(h.description) + '</p>' : '';
+    if (h.returns) { card += '<div class="returns-info"><span class="section-label" style="display:inline">Returns:</span> ' + escapeHtml(h.returns) + '</div>'; }
+    card += renderParamTable(h);
+    card += renderExamples(h);
+    card += renderTryIt(h);
+    card += '</div>';
+    return card;
+  }
+
+  // CSS
+  const css = [
+    '<style>',
+    ':root { --bg: var(--vscode-editor-background, #1e1e1e); --fg: var(--vscode-editor-foreground, #d4d4d4); --accent: var(--vscode-textLink-foreground, #3794ff); --card-bg: var(--vscode-editorWidget-background, #252526); --border: var(--vscode-widget-border, #454545); --badge-bg: var(--vscode-badge-background, #4d4d4d); --badge-fg: var(--vscode-badge-foreground, #fff); --green: #4ec9b0; --orange: #ce9178; --purple: #c586c0; --blue: #569cd6; --yellow: #dcdcaa; --red: #f14c4c; }',
+    '* { box-sizing: border-box; margin: 0; padding: 0; }',
+    'body { font-family: var(--vscode-font-family, system-ui); background: var(--bg); color: var(--fg); padding: 20px; line-height: 1.6; }',
+    'h1 { font-size: 1.5em; margin-bottom: 2px; color: var(--accent); }',
+    'h1 small { font-size: 0.55em; color: var(--fg); opacity: 0.6; display: block; font-weight: normal; margin-top: 2px; }',
+    'h2 { font-size: 1.1em; margin: 24px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }',
+    '.summary { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }',
+    '.stat { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; flex: 1; min-width: 100px; }',
+    '.stat-num { font-size: 1.6em; font-weight: 700; color: var(--accent); }',
+    '.stat-label { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6; }',
+    // Search
+    '.search-bar { width: 100%; padding: 8px 12px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); font-size: 0.9em; outline: none; margin-bottom: 12px; }',
+    '.search-bar:focus { border-color: var(--accent); }',
+    // Tabs
+    '.tab-bar { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 10; }',
+    '.tab-btn { padding: 5px 14px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg); font-size: 0.8em; cursor: pointer; transition: all 0.2s; }',
+    '.tab-btn:hover { border-color: var(--accent); color: var(--accent); }',
+    '.tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }',
+    '.tab-count { font-size: 0.8em; opacity: 0.6; margin-left: 4px; }',
+    // Cards
+    '.helper-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; margin: 10px 0; transition: border-color 0.2s; }',
+    '.helper-card:hover { border-color: var(--accent); }',
+    '.helper-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }',
+    '.helper-name { font-family: var(--vscode-editor-fontFamily, monospace); font-size: 1.05em; font-weight: 700; color: var(--yellow); }',
+    '.helper-desc { font-size: 0.9em; opacity: 0.85; margin-bottom: 10px; }',
+    '.badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 0.7em; font-weight: 600; }',
+    '.inline-badge { background: rgba(78,201,176,0.15); color: var(--green); }',
+    '.block-badge { background: rgba(197,134,192,0.15); color: var(--purple); }',
+    '.type-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.7em; font-weight: 600; font-family: var(--vscode-editor-fontFamily, monospace); border: 1px solid; }',
+    '.returns-info { font-size: 0.85em; margin-bottom: 8px; opacity: 0.8; }',
+    // Section labels
+    '.section-label { font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; margin-bottom: 4px; font-weight: 600; }',
+    // Param table
+    '.param-section { margin: 10px 0; }',
+    '.param-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }',
+    '.param-table th { text-align: left; padding: 5px 10px; background: rgba(255,255,255,0.03); font-weight: 600; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }',
+    '.param-table td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }',
+    '.param-table td code { font-family: var(--vscode-editor-fontFamily, monospace); color: var(--blue); background: rgba(86,156,214,0.1); padding: 1px 5px; border-radius: 3px; }',
+    // Examples
+    '.example-pair { display: flex; gap: 10px; margin: 8px 0; flex-wrap: wrap; }',
+    '.ex-col { flex: 1; min-width: 200px; }',
+    'pre { background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.85em; line-height: 1.5; overflow-x: auto; color: var(--orange); }',
+    '.ex-output { color: var(--green); }',
+    'pre.copyable { cursor: pointer; position: relative; }',
+    'pre.copyable:hover { border-color: var(--accent); }',
+    'pre.copyable::after { content: "click to copy"; position: absolute; top: 4px; right: 6px; font-size: 0.7em; opacity: 0; transition: opacity 0.2s; color: var(--accent); }',
+    'pre.copyable:hover::after { opacity: 0.7; }',
+    // Try it
+    '.try-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); }',
+    '.try-inputs { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }',
+    '.try-input-group { flex: 1; min-width: 140px; }',
+    '.try-input-group label { display: block; font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; margin-bottom: 3px; }',
+    '.try-input { width: 100%; padding: 5px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; color: var(--fg); font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.85em; outline: none; }',
+    '.try-input:focus { border-color: var(--accent); }',
+    '.try-btn-row { display: flex; gap: 8px; margin-top: 6px; }',
+    '.try-btn { padding: 4px 16px; background: var(--accent); color: #fff; border: none; border-radius: 5px; font-size: 0.82em; font-weight: 600; cursor: pointer; }',
+    '.try-btn:hover { opacity: 0.85; }',
+    '.speak-btn { background: var(--green); }',
+    '.copy-raw-btn { border-color: var(--green); color: var(--green); }',
+    '.copy-raw-btn:hover { background: rgba(78,201,176,0.1); }',
+    '.try-result { margin-top: 8px; padding: 8px 12px; border-radius: 6px; font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.85em; }',
+    '.try-result.success { background: rgba(78,201,176,0.1); border: 1px solid rgba(78,201,176,0.3); color: var(--green); }',
+    '.try-result.error { background: rgba(241,76,76,0.1); border: 1px solid rgba(241,76,76,0.3); color: var(--red); }',
+    // Copy button
+    '.copy-btn { margin-left: auto; padding: 2px 10px; background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--fg); font-size: 0.72em; cursor: pointer; opacity: 0.6; transition: all 0.2s; }',
+    '.copy-btn:hover { opacity: 1; border-color: var(--accent); color: var(--accent); }',
+    '.copy-btn.copied { border-color: var(--green); color: var(--green); opacity: 1; }',
+    // Source
+    '.source-toggle { margin-top: 24px; }',
+    '.source-toggle summary { cursor: pointer; font-size: 0.85em; opacity: 0.6; }',
+    '.source-block { max-height: 400px; overflow: auto; margin-top: 8px; }',
+    '.source-block pre { color: var(--fg); font-size: 0.8em; }',
+    // Toast
+    '.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 16px; font-size: 0.85em; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100; }',
+    '.toast.show { opacity: 1; }',
+    '.file-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 0.82em; font-family: var(--vscode-editor-fontFamily, monospace); }',
+    '.chip-remove { background: none; border: none; color: var(--red); cursor: pointer; font-size: 1.1em; padding: 0 2px; opacity: 0.6; }',
+    '.chip-remove:hover { opacity: 1; }',
+    '.add-file-btn { padding: 4px 14px; background: transparent; border: 1px dashed var(--border); border-radius: 6px; color: var(--accent); font-size: 0.82em; cursor: pointer; transition: all 0.2s; }',
+    '.add-file-btn:hover { border-color: var(--accent); background: rgba(55,148,255,0.08); }',
+    '.source-file-badge { font-size: 0.65em; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--fg); opacity: 0.5; margin-left: 4px; font-family: var(--vscode-editor-fontFamily, monospace); }',
+    '</style>',
+  ].join('\n');
+
+  // Build body
+  const body: string[] = [];
+  body.push('<h1>Helper Documentation<small>' + escapeHtml(fileName) + ' &mdash; ' + helpers.length + ' helper' + (helpers.length !== 1 ? 's' : '') + ' found</small></h1>');
+
+  // Stats
+  body.push('<div class="summary">');
+  body.push('<div class="stat"><div class="stat-num">' + helpers.length + '</div><div class="stat-label">Total Helpers</div></div>');
+  for (const cat of categories) {
+    const m = getCatMeta(cat);
+    body.push('<div class="stat"><div class="stat-num" style="color:' + m.color + '">' + categoryMap.get(cat)!.length + '</div><div class="stat-label">' + escapeHtml(cat) + '</div></div>');
+  }
+  body.push('</div>');
+
+  // Search
+  body.push('<input class="search-bar" type="text" placeholder="Search helpers..." oninput="filterHelpers(this.value)" />');
+
+  // Tabs
+  if (helpers.length > 0) {
+    body.push('<div class="tab-bar">');
+    body.push('<button class="tab-btn active" data-tab="all" onclick="switchTab(\'all\')">All<span class="tab-count">' + helpers.length + '</span></button>');
+    for (const cat of categories) {
+      const m = getCatMeta(cat);
+      body.push('<button class="tab-btn" data-tab="' + escapeHtml(cat) + '" onclick="switchTab(\'' + escapeHtml(cat) + '\')" style="--tab-color:' + m.color + '">' + escapeHtml(cat) + '<span class="tab-count">' + categoryMap.get(cat)!.length + '</span></button>');
+    }
+    body.push('</div>');
+
+    // Cards grouped by category
+    for (const cat of categories) {
+      const m = getCatMeta(cat);
+      body.push('<div class="category-section" data-cat="' + escapeHtml(cat) + '">');
+      body.push('<h2 style="color:' + m.color + '"><span style="margin-right:4px">' + m.icon + '</span> ' + escapeHtml(cat) + ' <span style="font-size:0.7em;opacity:0.5;font-weight:normal">' + categoryMap.get(cat)!.length + '</span></h2>');
+      for (const h of categoryMap.get(cat)!) {
+        body.push(renderCard(h));
+      }
+      body.push('</div>');
+    }
+  } else {
+    body.push('<div style="text-align:center;padding:40px;opacity:0.5"><h2 style="border:none;justify-content:center">No helpers found</h2><p>Make sure your helpers file exports an object of functions.</p></div>');
+  }
+
+  // Source
+  // Loaded files bar with add/remove
+  body.push('<h2>Loaded Files</h2>');
+  body.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">');
+  for (const fm of fileMap) {
+    body.push('<div class="file-chip"><span>' + escapeHtml(fm.fileName) + '</span> <span class="badge">' + fm.helpers.length + '</span>');
+    if (fileMap.length > 1) {
+      body.push('<button class="chip-remove" onclick="removeFile(\'' + escapeHtml(fm.filePath).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">&times;</button>');
+    }
+    body.push('</div>');
+  }
+  body.push('<button class="add-file-btn" onclick="addFile()">+ Add File</button>');
+  body.push('</div>');
+
+  // Source toggles per file
+  for (const fm of fileMap) {
+    body.push('<details class="source-toggle"><summary>View raw source &mdash; ' + escapeHtml(fm.fileName) + '</summary><div class="source-block"><pre>' + escapeHtml(fm.rawSource) + '</pre></div></details>');
+  }
+
+  // Script
+  const script = '<div class="toast" id="toast"></div><script>' +
+    'var vscode=acquireVsCodeApi();' +
+    'function showToast(t){var e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1500);}' +
+    'function copySnippet(btn,text){navigator.clipboard.writeText(text).then(function(){btn.textContent="Copied!";btn.classList.add("copied");showToast("Copied: "+text);setTimeout(function(){btn.textContent="Copy";btn.classList.remove("copied")},1500)});}' +
+    'function copyPre(el){var t=el.textContent;navigator.clipboard.writeText(t).then(function(){showToast("Copied: "+t)});}' +
+    'function switchTab(cat){document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active")});document.querySelector("[data-tab=\\""+cat+"\\"]").classList.add("active");document.querySelectorAll(".category-section").forEach(function(s){s.style.display=(cat==="all"||s.dataset.cat===cat)?"block":"none"});}' +
+    'function filterHelpers(q){q=q.toLowerCase();document.querySelectorAll(".helper-card").forEach(function(c){c.style.display=c.dataset.name.toLowerCase().includes(q)?"block":"none"});document.querySelectorAll(".category-section").forEach(function(s){var vis=s.querySelectorAll(".helper-card[style*=block]").length||!q;s.style.display=vis?"block":"none"});}' +
+    'function addFile(){vscode.postMessage({type:"addFile"});}' +
+    'function removeFile(fp){vscode.postMessage({type:"removeFile",filePath:fp});}' +
+    'function getTriArgs(name){var el=document.getElementById("try-"+name);var inputs=el.querySelectorAll(".try-input");var args=[];inputs.forEach(function(inp){args.push(inp.value)});return args;}' +
+    'function tryHelper(name){var args=getTriArgs(name);var res=document.getElementById("result-"+name);res.style.display="block";res.className="try-result";res.textContent="Running...";vscode.postMessage({type:"tryHelper",helperName:name,args:args});}' +
+    'function tryAndSpeak(name){var args=getTriArgs(name);var res=document.getElementById("result-"+name);res.style.display="block";res.className="try-result";res.textContent="Running & sending to Polly...";vscode.postMessage({type:"tryAndSpeak",helperName:name,args:args});}' +
+    'window.addEventListener("message",function(e){var m=e.data;if(m.type==="tryResult"){var el=document.getElementById("result-"+m.helperName);if(m.error){el.className="try-result error";el.textContent="Error: "+m.error}else{el.className="try-result success";el.textContent=m.result}el.style.display="block"}if(m.type==="speakResult"){var a=document.getElementById("audio-"+m.helperName);if(a){a.src="data:audio/mpeg;base64,"+m.audio;a.style.display="block";a.play()}}});' +
+    '<\/script>';
+
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>' + css + '</head><body>' + body.join('') + script + '</body></html>';
+}
+
+// ─── Prosody Demo & Red Room Reverser Panel ──────────────────────────────────
+
+let prosodyPanel: vscode.WebviewPanel | undefined;
+
+function showProsodyDemo(context: vscode.ExtensionContext) {
+  if (prosodyPanel) {
+    prosodyPanel.reveal(vscode.ViewColumn.Beside);
+    return;
+  }
+
+  prosodyPanel = vscode.window.createWebviewPanel(
+    'ivrProsodyDemo',
+    '🎛️ Prosody Demo & Red Room Reverser',
+    vscode.ViewColumn.Beside,
+    { enableScripts: true, retainContextWhenHidden: true }
+  );
+
+  prosodyPanel.onDidDispose(() => { prosodyPanel = undefined; }, null, context.subscriptions);
+
+  prosodyPanel.webview.onDidReceiveMessage(
+    async (msg: { type: string; ssml: string; format: string; requestId: string }) => {
+      if (msg.type === 'synthesize') {
+        const cfg = getConfig();
+        const pollyClientConfig: ConstructorParameters<typeof PollyClient>[0] = {
+          region: cfg.region,
+        };
+        if (cfg.accessKeyId && cfg.secretAccessKey) {
+          pollyClientConfig.credentials = {
+            accessKeyId: cfg.accessKeyId,
+            secretAccessKey: cfg.secretAccessKey,
+          };
+        }
+        const polly = new PollyClient(pollyClientConfig);
+
+        const isPcm = msg.format === 'pcm';
+
+        // Neural-only voices that don't exist in standard engine
+        const NEURAL_ONLY_VOICES = ['Danielle', 'Gregory', 'Ruth', 'Stephen', 'Ivy', 'Kevin', 'Arthur', 'Daniel', 'Vicki', 'Lea', 'Takumi'];
+        // Safe fallback voices per language for standard engine
+        const STANDARD_FALLBACKS: Record<string, string> = {
+          'en-US': 'Joanna', 'en-GB': 'Amy', 'es-US': 'Lupe',
+          'de-DE': 'Marlene', 'fr-FR': 'Celine', 'ja-JP': 'Mizuki',
+        };
+
+        async function tryPolly(engine: string, voiceId: string): Promise<Buffer> {
+          const cmd = new SynthesizeSpeechCommand({
+            Text: msg.ssml,
+            TextType: 'ssml' as TextType,
+            VoiceId: voiceId as VoiceId,
+            Engine: engine as Engine,
+            OutputFormat: (isPcm ? 'pcm' : 'mp3') as OutputFormat,
+            LanguageCode: cfg.languageCode as LanguageCode,
+            ...(isPcm ? { SampleRate: '16000' } : {}),
+          });
+          const response = await polly.send(cmd);
+          if (!response.AudioStream) { throw new Error('No audio stream returned'); }
+          const chunks: Uint8Array[] = [];
+          for await (const chunk of response.AudioStream as AsyncIterable<Uint8Array>) {
+            chunks.push(chunk);
+          }
+          return Buffer.concat(chunks);
+        }
+
+        // Strip prosody tags from SSML for engines that don't support them
+        function stripProsody(ssml: string): string {
+          return ssml.replace(/<\/?prosody[^>]*>/g, '');
+        }
+
+        try {
+          let buf: Buffer;
+          try {
+            buf = await tryPolly(cfg.engine, cfg.voiceId);
+          } catch (firstErr) {
+            const firstMsg = (firstErr as Error).message || '';
+            if (firstMsg.toLowerCase().includes('unsupported') || firstMsg.toLowerCase().includes('neural') || firstMsg.toLowerCase().includes('ssml')) {
+              console.log('[IVR Prosody] Neural failed, trying standard engine fallback');
+              // Pick a standard-compatible voice
+              const stdVoice = NEURAL_ONLY_VOICES.includes(cfg.voiceId)
+                ? (STANDARD_FALLBACKS[cfg.languageCode] || 'Joanna')
+                : cfg.voiceId;
+              try {
+                buf = await tryPolly('standard', stdVoice);
+              } catch {
+                // Standard also failed — strip prosody tags and use original engine/voice
+                console.log('[IVR Prosody] Standard failed too, stripping prosody tags');
+                msg.ssml = stripProsody(msg.ssml);
+                buf = await tryPolly(cfg.engine, cfg.voiceId);
+              }
+            } else {
+              throw firstErr;
+            }
+          }
+
+          const base64 = buf.toString('base64');
+          prosodyPanel?.webview.postMessage({
+            type: 'audio',
+            requestId: msg.requestId,
+            format: msg.format,
+            data: base64,
+          });
+        } catch (err) {
+          const errMsg = (err as Error).message;
+          prosodyPanel?.webview.postMessage({
+            type: 'error',
+            requestId: msg.requestId,
+            message: errMsg,
+          });
+        }
+      }
+    },
+    undefined,
+    context.subscriptions
+  );
+
+  const cfg = getConfig();
+  prosodyPanel.webview.html = buildProsodyDemoHtml(cfg);
+}
+
+function buildProsodyDemoHtml(cfg: IvrConfig): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Prosody Demo</title>
+<style>
+  :root {
+    --bg: var(--vscode-editor-background, #1e1e1e);
+    --fg: var(--vscode-editor-foreground, #d4d4d4);
+    --accent: var(--vscode-textLink-foreground, #3794ff);
+    --card-bg: var(--vscode-editorWidget-background, #252526);
+    --border: var(--vscode-widget-border, #454545);
+    --badge-bg: var(--vscode-badge-background, #4d4d4d);
+    --badge-fg: var(--vscode-badge-foreground, #fff);
+    --green: #4ec9b0;
+    --orange: #ce9178;
+    --red: #f14c4c;
+    --purple: #c586c0;
+    --tag: #569cd6;
+    --attr: #9cdcfe;
+    --val: #ce9178;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--vscode-font-family, system-ui); background: var(--bg); color: var(--fg); padding: 20px; line-height: 1.6; }
+
+  h1 { font-size: 1.5em; margin-bottom: 4px; color: var(--accent); }
+  h1 small { font-size: 0.55em; color: var(--fg); opacity: 0.6; display: block; font-weight: normal; }
+  h2 { font-size: 1.15em; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: var(--accent); }
+
+  .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; margin: 12px 0; }
+  .card-desc { opacity: 0.75; font-size: 0.9em; margin-bottom: 12px; }
+
+  .badge { display: inline-block; background: var(--badge-bg); color: var(--badge-fg); padding: 2px 8px; border-radius: 10px; font-size: 0.75em; margin: 2px; }
+  .badge-voice { background: rgba(78,201,176,0.15); color: var(--green); }
+
+  label { display: block; font-size: 0.78em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; margin-bottom: 4px; }
+
+  input[type="text"], select {
+    width: 100%; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--fg); font-size: 0.9em; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .row { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 180px; }
+
+  .slider-group { margin-bottom: 10px; }
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: var(--border); outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; }
+  .slider-val { min-width: 50px; text-align: right; font-family: monospace; font-size: 0.85em; color: var(--accent); }
+
+  .code-block {
+    background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 14px; margin: 8px 0; font-family: var(--vscode-editor-fontFamily, monospace);
+    font-size: 0.82em; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    position: relative;
+  }
+  .tag { color: var(--tag); }
+  .attr { color: var(--attr); }
+  .val { color: var(--val); }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px;
+    border: 1px solid var(--border); border-radius: 6px; font-size: 0.82em; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s; background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-red { background: var(--red); border-color: var(--red); }
+  .btn-ghost { background: transparent; color: var(--fg); border-color: var(--border); }
+  .btn svg { width: 13px; height: 13px; fill: currentColor; }
+
+  .btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+  .wave { display: flex; align-items: center; gap: 2px; height: 20px; margin-left: 8px; }
+  .wave .bar { width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.3; }
+  .wave.playing .bar { opacity: 0.8; animation: w 0.6s ease-in-out infinite alternate; }
+  .wave.playing .bar:nth-child(1) { animation-delay: 0s; }
+  .wave.playing .bar:nth-child(2) { animation-delay: 0.1s; }
+  .wave.playing .bar:nth-child(3) { animation-delay: 0.2s; }
+  .wave.playing .bar:nth-child(4) { animation-delay: 0.15s; }
+  .wave.playing .bar:nth-child(5) { animation-delay: 0.05s; }
+  @keyframes w { 0% { height: 5px; } 100% { height: 18px; } }
+  .wave-red .bar { background: var(--red); }
+
+  .example { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; margin: 8px 0; }
+  .example-title { font-size: 0.82em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6; margin-bottom: 4px; }
+
+  .status { font-size: 0.82em; opacity: 0.6; margin-top: 4px; }
+
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 16px; font-size: 0.85em; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100; }
+  .toast.show { opacity: 1; }
+
+  .ref-table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin: 8px 0; }
+  .ref-table th { text-align: left; padding: 5px 8px; background: rgba(255,255,255,0.04); font-weight: 600; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.5px; }
+  .ref-table td { padding: 5px 8px; border-top: 1px solid var(--border); }
+  .ref-table code { font-family: monospace; font-size: 0.9em; color: var(--val); background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<h1>Prosody Demo & Red Room Reverser
+  <small>Using ${escapeHtml(cfg.voiceId)} (${escapeHtml(cfg.engine)}) via your extension settings</small>
+</h1>
+<p class="status">Connected to Polly: <strong>${escapeHtml(cfg.region)}</strong> &bull; Voice: <span class="badge badge-voice">${escapeHtml(cfg.voiceId)}</span> &bull; Engine: <span class="badge">${escapeHtml(cfg.engine)}</span></p>
+
+<!-- ═══ PLAYGROUND ═══ -->
+<h2>Interactive Playground</h2>
+<div class="card">
+  <p class="card-desc">Adjust sliders to build SSML, then speak it through Polly using your extension credentials.</p>
+
+  <label>Text</label>
+  <input type="text" id="play-text" value="Welcome to the prosody demo. Adjust the controls to hear the difference." />
+
+  <div style="margin-top:12px">
+    <div class="slider-group">
+      <label>Pitch</label>
+      <div class="slider-row">
+        <input type="range" id="pitch" min="-50" max="50" value="0" step="1" />
+        <span class="slider-val" id="pitch-v">+0%</span>
+      </div>
+    </div>
+    <div class="slider-group">
+      <label>Rate</label>
+      <div class="slider-row">
+        <input type="range" id="rate" min="-70" max="100" value="0" step="1" />
+        <span class="slider-val" id="rate-v">+0%</span>
+      </div>
+    </div>
+    <div class="slider-group">
+      <label>Volume</label>
+      <div class="slider-row">
+        <input type="range" id="vol" min="-20" max="15" value="0" step="1" />
+        <span class="slider-val" id="vol-v">+0dB</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="code-block" id="pg-ssml"></div>
+
+  <div class="btn-row">
+    <button class="btn" id="pg-speak" onclick="speakPlayground()"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Speak with Polly</button>
+    <button class="btn btn-ghost" onclick="resetPlayground()">Reset</button>
+    <button class="btn btn-ghost" onclick="copyEl('pg-ssml')">Copy SSML</button>
+    <div class="wave" id="pg-wave"><div class="bar" style="height:7px"></div><div class="bar" style="height:12px"></div><div class="bar" style="height:9px"></div><div class="bar" style="height:14px"></div><div class="bar" style="height:10px"></div></div>
+  </div>
+</div>
+
+<!-- ═══ PITCH EXAMPLES ═══ -->
+<h2>Pitch Control</h2>
+<div class="card">
+  <p class="card-desc">Adjust the tonality of speech up or down. Stay within 0.5x to 1.5x for natural results.</p>
+  <div class="example" data-ssml='<speak><prosody pitch="+6st">The text will be spoken 6 semitones higher</prosody></speak>'>
+    <div class="example-title">Semitones — Higher <span class="badge">+6st</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"+6st"</span><span class="tag">&gt;</span>The text will be spoken 6 semitones higher<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak><prosody pitch="-40%">The text will be spoken 40 percent lower</prosody></speak>'>
+    <div class="example-title">Percentage — Lower <span class="badge">-40%</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"-40%"</span><span class="tag">&gt;</span>The text will be spoken 40 percent lower<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml="<speak><prosody pitch=&quot;x-low&quot;>I am speaking with an x-low constant pitch</prosody></speak>">
+    <div class="example-title">Constant — x-low <span class="badge">x-low</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"x-low"</span><span class="tag">&gt;</span>I am speaking with an x-low constant pitch<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml="<speak><prosody pitch=&quot;x-high&quot;>I am speaking with an x-high constant pitch</prosody></speak>">
+    <div class="example-title">Constant — x-high <span class="badge">x-high</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"x-high"</span><span class="tag">&gt;</span>I am speaking with an x-high constant pitch<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+</div>
+
+<!-- ═══ RATE EXAMPLES ═══ -->
+<h2>Rate Control</h2>
+<div class="card">
+  <p class="card-desc">Control the speed of speech using relative percentages, absolute percentages, or named constants.</p>
+  <div class="example" data-ssml='<speak><prosody rate="-30%">This text will be spoken at a rate 30 percent slower</prosody></speak>'>
+    <div class="example-title">Relative — Slower <span class="badge">-30%</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"-30%"</span><span class="tag">&gt;</span>This text will be spoken at a rate 30 percent slower<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak><prosody rate="+70%">This text will be spoken at a rate 70 percent faster</prosody></speak>'>
+    <div class="example-title">Relative — Faster <span class="badge">+70%</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"+70%"</span><span class="tag">&gt;</span>This text will be spoken at a rate 70 percent faster<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak><prosody rate="slow">I speak slowly and with expression, wow!</prosody></speak>'>
+    <div class="example-title">Constant — slow <span class="badge">slow</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"slow"</span><span class="tag">&gt;</span>I speak slowly and with expression, wow!<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak><prosody rate="x-fast">I speak faster and with expression, wow!</prosody></speak>'>
+    <div class="example-title">Constant — x-fast <span class="badge">x-fast</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"x-fast"</span><span class="tag">&gt;</span>I speak faster and with expression, wow!<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+</div>
+
+<!-- ═══ VOLUME EXAMPLES ═══ -->
+<h2>Volume Control</h2>
+<div class="card">
+  <p class="card-desc">Adjust loudness using decibels, percentages, or named constants.</p>
+  <div class="example" data-ssml='<speak>Normal text. <prosody volume="-15dB">This text is 15 decibels lower.</prosody></speak>'>
+    <div class="example-title">Decibels — Quieter <span class="badge">-15dB</span></div>
+    <div class="code-block">Normal text. <span class="tag">&lt;prosody</span> <span class="attr">volume</span>=<span class="val">"-15dB"</span><span class="tag">&gt;</span>This text is 15 decibels lower.<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak><prosody volume="x-soft">x-soft.</prosody> <prosody volume="soft">soft.</prosody> <prosody volume="medium">medium.</prosody> <prosody volume="loud">loud.</prosody> <prosody volume="x-loud">x-loud.</prosody></speak>'>
+    <div class="example-title">All Constants <span class="badge">comparison</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">volume</span>=<span class="val">"x-soft"</span><span class="tag">&gt;</span>x-soft<span class="tag">&lt;/prosody&gt;</span> ... <span class="tag">&lt;prosody</span> <span class="attr">volume</span>=<span class="val">"x-loud"</span><span class="tag">&gt;</span>x-loud<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+</div>
+
+<!-- ═══ COMBINED ═══ -->
+<h2>Combined Attributes</h2>
+<div class="card">
+  <div class="example" data-ssml='<speak><prosody pitch="-2st" rate="fast" volume="+3dB">This is a combined example with lower pitch, faster rate, and louder volume.</prosody></speak>'>
+    <div class="example-title">Pitch + Rate + Volume <span class="badge" style="background:rgba(197,134,192,0.15);color:var(--purple)">combo</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"-2st"</span> <span class="attr">rate</span>=<span class="val">"fast"</span> <span class="attr">volume</span>=<span class="val">"+3dB"</span><span class="tag">&gt;</span>This is a combined example<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak><prosody pitch="+2st" rate="slow" volume="x-soft">This is a whisper effect</prosody></speak>'>
+    <div class="example-title">Whisper Effect <span class="badge" style="background:rgba(197,134,192,0.15);color:var(--purple)">creative</span></div>
+    <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"+2st"</span> <span class="attr">rate</span>=<span class="val">"slow"</span> <span class="attr">volume</span>=<span class="val">"x-soft"</span><span class="tag">&gt;</span>This is a whisper effect<span class="tag">&lt;/prosody&gt;</span></div>
+    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+  </div>
+</div>
+
+<!-- ═══ LYNCH REVERSAL ═══ -->
+<h2 style="color:var(--red)">Red Room Reverser</h2>
+<div class="card" style="border-color:rgba(241,76,76,0.3)">
+  <p class="card-desc">Recreate the eerie Red Room reversed-speech effect. Actors learned lines phonetically backwards, performed them, then the tape was played in reverse.</p>
+
+  <label>Text to Speak</label>
+  <input type="text" id="redroom-text" value="I feel like I know her, but sometimes my arms bend back." />
+
+  <div class="row" style="margin-top:10px">
+    <div>
+      <label>Reversal Method</label>
+      <select id="redroom-method">
+        <option value="simple">Simple Reverse — speak normally, reverse audio</option>
+        <option value="phonetic" selected>Phonetic Red Room — reverse text, speak, reverse audio</option>
+        <option value="reversed-only">Reversed Speech Only — speak reversed text</option>
+      </select>
+    </div>
+    <div>
+      <label>Prosody Overlay</label>
+      <select id="redroom-prosody">
+        <option value="none">None (natural)</option>
+        <option value="creepy" selected>Creepy — low pitch, slow</option>
+        <option value="whisper">Whisper — soft, high</option>
+        <option value="deep">Deep — very low pitch</option>
+        <option value="ethereal">Ethereal — high, very slow</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="code-block" id="redroom-ssml"></div>
+
+  <div class="btn-row">
+    <button class="btn btn-red" id="redroom-btn" onclick="speakRedRoom()"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room Speak</button>
+    <button class="btn btn-ghost" onclick="speakRedRoomNormal()">Normal (compare)</button>
+    <button class="btn btn-ghost" onclick="copyEl('redroom-ssml')">Copy SSML</button>
+    <div class="wave wave-red" id="redroom-wave"><div class="bar" style="height:7px"></div><div class="bar" style="height:12px"></div><div class="bar" style="height:9px"></div><div class="bar" style="height:14px"></div><div class="bar" style="height:10px"></div></div>
+  </div>
+
+  <h2 style="font-size:1em;border:none;margin:18px 0 8px;color:var(--red)">Preset Scenes</h2>
+
+  <div class="example" data-redroom="I feel like I know her, but sometimes my arms bend back.">
+    <div class="example-title">The Red Room <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">Twin Peaks</span></div>
+    <div style="opacity:0.85;font-style:italic;margin:4px 0">"I feel like I know her, but sometimes my arms bend back."</div>
+    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+  </div>
+  <div class="example" data-redroom="That gum you like is going to come back in style.">
+    <div class="example-title">The Man From Another Place <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">Twin Peaks</span></div>
+    <div style="opacity:0.85;font-style:italic;margin:4px 0">"That gum you like is going to come back in style."</div>
+    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+  </div>
+  <div class="example" data-redroom="Where we are from, the birds sing a pretty song, and there is always music in the air.">
+    <div class="example-title">The Birds Sing <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">Twin Peaks</span></div>
+    <div style="opacity:0.85;font-style:italic;margin:4px 0">"Where we are from, the birds sing a pretty song, and there is always music in the air."</div>
+    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+  </div>
+  <div class="example" data-redroom="Is it future, or is it past?">
+    <div class="example-title">Future or Past <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">The Return</span></div>
+    <div style="opacity:0.85;font-style:italic;margin:4px 0">"Is it future, or is it past?"</div>
+    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+  </div>
+</div>
+
+<!-- ═══ QUICK REFERENCE ═══ -->
+<h2>Quick Reference</h2>
+<div class="card">
+  <table class="ref-table">
+    <thead><tr><th>Attribute</th><th>Format</th><th>Example</th><th>Polly Support</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="4"><strong>pitch</strong></td><td>Semitones</td><td><code>+6st</code> / <code>-3st</code></td><td>Neural + Standard</td></tr>
+      <tr><td>Percentage</td><td><code>+20%</code> / <code>-40%</code></td><td>Neural + Standard</td></tr>
+      <tr><td>Hertz</td><td><code>+50Hz</code></td><td>Standard only</td></tr>
+      <tr><td>Constants</td><td><code>x-low</code> ... <code>x-high</code></td><td>Neural + Standard</td></tr>
+      <tr><td rowspan="3"><strong>rate</strong></td><td>Relative %</td><td><code>+70%</code> / <code>-30%</code></td><td>Neural + Standard</td></tr>
+      <tr><td>Absolute %</td><td><code>50%</code> - <code>200%</code></td><td>Standard (some)</td></tr>
+      <tr><td>Constants</td><td><code>x-slow</code> ... <code>x-fast</code></td><td>Neural + Standard</td></tr>
+      <tr><td rowspan="3"><strong>volume</strong></td><td>Decibels</td><td><code>+10dB</code> / <code>-15dB</code></td><td>Neural + Standard</td></tr>
+      <tr><td>Percentage</td><td><code>+50%</code></td><td>Limited</td></tr>
+      <tr><td>Constants</td><td><code>silent</code> ... <code>x-loud</code></td><td>Neural + Standard</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const vscode = acquireVsCodeApi();
+  let audioCtx = null;
+  let currentSource = null;
+  let currentAudioEl = null;
+  const pending = {};
+
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  // ─── Message from extension ───
+  window.addEventListener('message', e => {
+    const msg = e.data;
+    if (!msg.requestId || !pending[msg.requestId]) return;
+    const { resolve, reject } = pending[msg.requestId];
+    delete pending[msg.requestId];
+    if (msg.type === 'error') reject(new Error(msg.message));
+    else resolve(msg);
+  });
+
+  function synthesize(ssml, format) {
+    return new Promise((resolve, reject) => {
+      const id = Math.random().toString(36).slice(2);
+      pending[id] = { resolve, reject };
+      vscode.postMessage({ type: 'synthesize', ssml, format, requestId: id });
+    });
+  }
+
+  function showToast(t) {
+    const el = document.getElementById('toast');
+    el.textContent = t;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function stopAll() {
+    if (currentSource) { try { currentSource.stop(); } catch(e){} currentSource = null; }
+    if (currentAudioEl) { currentAudioEl.pause(); currentAudioEl = null; }
+    document.querySelectorAll('.wave').forEach(w => w.classList.remove('playing'));
+  }
+
+  function copyEl(id) {
+    navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => showToast('SSML copied!'));
+  }
+
+  // ─── Play MP3 base64 ───
+  function playMp3(base64, wave) {
+    stopAll();
+    const audio = new Audio('data:audio/mpeg;base64,' + base64);
+    currentAudioEl = audio;
+    audio.onplay = () => { if (wave) wave.classList.add('playing'); };
+    audio.onended = () => { if (wave) wave.classList.remove('playing'); currentAudioEl = null; };
+    audio.play();
+  }
+
+  // ─── Play reversed PCM ───
+  function playReversedPcm(base64, wave) {
+    stopAll();
+    const ctx = getAudioCtx();
+    const raw = atob(base64);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const pcm = new Int16Array(bytes.buffer);
+    const floats = new Float32Array(pcm.length);
+    for (let i = 0; i < pcm.length; i++) floats[i] = pcm[i] / 32768;
+
+    const buf = ctx.createBuffer(1, floats.length, 16000);
+    buf.getChannelData(0).set(floats);
+
+    // Reverse
+    const rev = ctx.createBuffer(1, buf.length, buf.sampleRate);
+    const src = buf.getChannelData(0);
+    const dst = rev.getChannelData(0);
+    for (let i = 0; i < src.length; i++) dst[i] = src[src.length - 1 - i];
+
+    const source = ctx.createBufferSource();
+    source.buffer = rev;
+    source.connect(ctx.destination);
+    currentSource = source;
+    if (wave) wave.classList.add('playing');
+    source.onended = () => { if (wave) wave.classList.remove('playing'); currentSource = null; };
+    source.start(0);
+  }
+
+  function btnLoading(btn) { btn.disabled = true; btn.dataset.origHtml = btn.innerHTML; btn.innerHTML = '⏳ Loading...'; }
+  function btnDone(btn) { btn.disabled = false; btn.innerHTML = btn.dataset.origHtml || btn.innerHTML; }
+
+  // ─── Playground ───
+  const pSlider = document.getElementById('pitch');
+  const rSlider = document.getElementById('rate');
+  const vSlider = document.getElementById('vol');
+
+  function getPlaygroundSSML() {
+    const p = +pSlider.value, r = +rSlider.value, v = +vSlider.value;
+    const text = document.getElementById('play-text').value || 'Hello.';
+    const attrs = [];
+    if (p !== 0) attrs.push('pitch="' + (p>=0?'+':'') + p + '%"');
+    if (r !== 0) attrs.push('rate="' + (r>=0?'+':'') + r + '%"');
+    if (v !== 0) attrs.push('volume="' + (v>=0?'+':'') + v + 'dB"');
+    if (!attrs.length) return '<speak>' + text + '</speak>';
+    return '<speak><prosody ' + attrs.join(' ') + '>' + text + '</prosody></speak>';
+  }
+
+  function updatePg() {
+    document.getElementById('pitch-v').textContent = (+pSlider.value>=0?'+':'') + pSlider.value + '%';
+    document.getElementById('rate-v').textContent = (+rSlider.value>=0?'+':'') + rSlider.value + '%';
+    document.getElementById('vol-v').textContent = (+vSlider.value>=0?'+':'') + vSlider.value + 'dB';
+    const ssml = getPlaygroundSSML();
+    document.getElementById('pg-ssml').innerHTML = '<span class="tag">&lt;speak&gt;</span>' + esc(ssml.replace(/<\\/?speak>/g, '')) + '<span class="tag">&lt;/speak&gt;</span>';
+  }
+
+  pSlider.addEventListener('input', updatePg);
+  rSlider.addEventListener('input', updatePg);
+  vSlider.addEventListener('input', updatePg);
+  document.getElementById('play-text').addEventListener('input', updatePg);
+  updatePg();
+
+  async function speakPlayground() {
+    const btn = document.getElementById('pg-speak');
+    btnLoading(btn);
+    try {
+      const res = await synthesize(getPlaygroundSSML(), 'mp3');
+      playMp3(res.data, document.getElementById('pg-wave'));
+    } catch(e) { showToast('Error: ' + e.message); }
+    btnDone(btn);
+  }
+
+  function resetPlayground() {
+    pSlider.value = 0; rSlider.value = 0; vSlider.value = 0;
+    document.getElementById('play-text').value = 'Welcome to the prosody demo. Adjust the controls to hear the difference.';
+    updatePg(); stopAll();
+  }
+
+  // ─── Examples ───
+  async function speakExample(btn) {
+    const ssml = btn.closest('.example').getAttribute('data-ssml');
+    btnLoading(btn);
+    try {
+      const res = await synthesize(ssml, 'mp3');
+      playMp3(res.data, null);
+    } catch(e) { showToast('Error: ' + e.message); }
+    btnDone(btn);
+  }
+
+  function copyExSSML(btn) {
+    const ssml = btn.closest('.example').getAttribute('data-ssml');
+    navigator.clipboard.writeText(ssml).then(() => showToast('Copied!'));
+  }
+
+  // ─── Red Room ───
+  function reverseText(t) { return t.split('').reverse().join(''); }
+
+  function getRedRoomProsody(text) {
+    const p = document.getElementById('redroom-prosody').value;
+    switch(p) {
+      case 'creepy':   return '<prosody pitch="-3st" rate="slow">' + text + '</prosody>';
+      case 'whisper':  return '<prosody pitch="+2st" rate="slow" volume="x-soft">' + text + '</prosody>';
+      case 'deep':     return '<prosody pitch="-6st" rate="medium">' + text + '</prosody>';
+      case 'ethereal': return '<prosody pitch="+4st" rate="x-slow">' + text + '</prosody>';
+      default: return text;
+    }
+  }
+
+  function getRedRoomSSML() {
+    const text = document.getElementById('redroom-text').value || 'Hello from the Red Room.';
+    const method = document.getElementById('redroom-method').value;
+    const inner = (method === 'phonetic' || method === 'reversed-only') ? getRedRoomProsody(reverseText(text)) : getRedRoomProsody(text);
+    return '<speak>' + inner + '</speak>';
+  }
+
+  function updateRedRoom() {
+    const ssml = getRedRoomSSML();
+    document.getElementById('redroom-ssml').innerHTML = '<span class="tag">&lt;speak&gt;</span>' + esc(ssml.replace(/<\\/?speak>/g,'')) + '<span class="tag">&lt;/speak&gt;</span>';
+  }
+
+  document.getElementById('redroom-text').addEventListener('input', updateRedRoom);
+  document.getElementById('redroom-method').addEventListener('change', updateRedRoom);
+  document.getElementById('redroom-prosody').addEventListener('change', updateRedRoom);
+  updateRedRoom();
+
+  async function speakRedRoom() {
+    const method = document.getElementById('redroom-method').value;
+    const shouldReverse = (method === 'simple' || method === 'phonetic');
+    const btn = document.getElementById('redroom-btn');
+    const wave = document.getElementById('redroom-wave');
+    btnLoading(btn);
+    try {
+      const res = await synthesize(getRedRoomSSML(), shouldReverse ? 'pcm' : 'mp3');
+      if (shouldReverse) playReversedPcm(res.data, wave);
+      else playMp3(res.data, wave);
+    } catch(e) { showToast('Error: ' + e.message); }
+    btnDone(btn);
+  }
+
+  async function speakRedRoomNormal() {
+    const text = document.getElementById('redroom-text').value || 'Hello from the Red Room.';
+    const ssml = '<speak>' + text + '</speak>';
+    try {
+      const res = await synthesize(ssml, 'mp3');
+      playMp3(res.data, null);
+    } catch(e) { showToast('Error: ' + e.message); }
+  }
+
+  async function speakRedRoomPreset(btn) {
+    const text = btn.closest('.example').getAttribute('data-redroom');
+    document.getElementById('redroom-text').value = text;
+    updateRedRoom();
+    const method = document.getElementById('redroom-method').value;
+    const shouldReverse = (method === 'simple' || method === 'phonetic');
+    const wave = document.getElementById('redroom-wave');
+    btnLoading(btn);
+    try {
+      const res = await synthesize(getRedRoomSSML(), shouldReverse ? 'pcm' : 'mp3');
+      if (shouldReverse) playReversedPcm(res.data, wave);
+      else playMp3(res.data, wave);
+    } catch(e) { showToast('Error: ' + e.message); }
+    btnDone(btn);
+  }
+</script>
+
+</body>
+</html>`;
 }

@@ -38,7 +38,8 @@
     "onCommand:ivrPreview.previewDocument",
     "onCommand:ivrPreview.previewSelection",
     "onCommand:ivrPreview.showRendered",
-    "onCommand:ivrPreview.pickVoice"
+    "onCommand:ivrPreview.pickVoice",
+    "onCommand:ivrPreview.prosodyDemo"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -71,6 +72,16 @@
       {
         "command": "ivrPreview.ssmlReference",
         "title": "IVR Preview: 📖 SSML Reference",
+        "category": "IVR Preview"
+      },
+      {
+        "command": "ivrPreview.prosodyDemo",
+        "title": "IVR Preview: 🎛️ Prosody Demo & Red Room Reverser",
+        "category": "IVR Preview"
+      },
+      {
+        "command": "ivrPreview.helperDocs",
+        "title": "IVR Preview: 📚 Helper Documentation",
         "category": "IVR Preview"
       }
     ],
@@ -120,9 +131,12 @@
           "description": "Path to the JSON payload file (relative to workspace root). Contains dynamic variables for Handlebars rendering."
         },
         "ivrPreview.helpersFile": {
-          "type": "string",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
           "default": "",
-          "description": "Path to custom Handlebars helpers JS file (relative to workspace root). Export an object of helpers OR a function(Handlebars) that registers them."
+          "description": "Path(s) to custom Handlebars helpers JS file(s), relative to workspace root. Can be a single string or an array of paths."
         },
         "ivrPreview.aws.region": {
           "type": "string",
