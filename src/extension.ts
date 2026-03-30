@@ -795,9 +795,10 @@ function buildSsmlReferenceHtml(): string {
 </style>
 </head>
 <body>
-  <h1>📖 SSML Reference <span>Amazon Polly Neural Engine — for IVR Preview</span></h1>
+  <h1>📖 SSML Reference <span>Amazon Polly — Tag Availability by Engine</span></h1>
 
   <div class="toc">
+    <a href="#availability">Availability Matrix</a>
     <a href="#speak">&lt;speak&gt;</a>
     <a href="#break">&lt;break&gt;</a>
     <a href="#p">&lt;p&gt;</a>
@@ -813,6 +814,33 @@ function buildSsmlReferenceHtml(): string {
     <a href="#tips">IVR Tips</a>
   </div>
 
+  <!-- ═══════════════ AVAILABILITY MATRIX ═══════════════ -->
+  <h2 id="availability">Tag Availability by Engine</h2>
+  <div class="section">
+    <table>
+      <tr><th>Tag</th><th>Purpose</th><th>Neural</th><th>Long-form</th><th>Generative</th></tr>
+      <tr><td><code>&lt;break&gt;</code></td><td>Add a pause</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><code>&lt;lang&gt;</code></td><td>Switch language</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><code>&lt;mark&gt;</code></td><td>Position bookmark</td><td>✅</td><td>✅</td><td>⚠️ Partial</td></tr>
+      <tr><td><code>&lt;p&gt;</code> / <code>&lt;s&gt;</code></td><td>Paragraph / sentence</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><code>&lt;phoneme&gt;</code></td><td>IPA pronunciation</td><td>✅</td><td>✅</td><td>⚠️ Partial</td></tr>
+      <tr><td><code>&lt;prosody&gt;</code></td><td>Rate, pitch, volume</td><td>⚠️ <strong>Rate only</strong></td><td>⚠️ Partial</td><td>⚠️ Partial</td></tr>
+      <tr><td><code>&lt;say-as&gt;</code></td><td>Pronunciation control</td><td>⚠️ Partial</td><td>✅</td><td>✅</td></tr>
+      <tr><td><code>&lt;speak&gt;</code></td><td>Root element</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><code>&lt;sub&gt;</code></td><td>Substitution</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><code>&lt;w&gt;</code></td><td>Word role</td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;emphasis&gt;</code></td><td>Emphasize words</td><td>❌</td><td>❌</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;prosody amazon:max-duration&gt;</code></td><td>Max speech duration</td><td>❌</td><td>❌</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;amazon:auto-breaths&gt;</code></td><td>Breathing sounds</td><td>❌</td><td>❌</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;amazon:effect whispered&gt;</code></td><td>Whispered speech</td><td>❌</td><td>❌</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;amazon:effect drc&gt;</code></td><td>Dynamic range compression</td><td>❌</td><td>✅</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;amazon:effect phonation="soft"&gt;</code></td><td>Soft speaking</td><td>❌</td><td>❌</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;amazon:effect vocal-tract-length&gt;</code></td><td>Timbre control</td><td>❌</td><td>❌</td><td>❌</td></tr>
+      <tr style="opacity:0.5"><td><code>&lt;amazon:domain name="news"&gt;</code></td><td>Newscaster style</td><td>⚠️ Select voices</td><td>❌</td><td>❌</td></tr>
+    </table>
+    <p class="description" style="margin-top:10px">✅ = Full support &nbsp;&nbsp; ⚠️ = Partial / limited &nbsp;&nbsp; ❌ = Not available (will cause an error)</p>
+  </div>
+
   <!-- ═══════════════ SPEAK ═══════════════ -->
   <h2 id="speak">Root Tag</h2>
   <div class="section">
@@ -826,7 +854,7 @@ function buildSsmlReferenceHtml(): string {
   <!-- ═══════════════ BREAK ═══════════════ -->
   <h2 id="break">Pauses &amp; Structure</h2>
   <div class="section">
-    <h3><span class="tag-name">&lt;break&gt;</span> <span class="badge">Pause</span></h3>
+    <h3><span class="tag-name">&lt;break&gt;</span> <span class="badge">Pause</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Insert a pause in speech. Use <code>time</code> or <code>strength</code>.</p>
     <table>
       <tr><th>Attribute</th><th>Values</th></tr>
@@ -839,7 +867,7 @@ function buildSsmlReferenceHtml(): string {
 
   <!-- ═══════════════ P ═══════════════ -->
   <div class="section" id="p">
-    <h3><span class="tag-name">&lt;p&gt;</span> <span class="badge">Paragraph</span></h3>
+    <h3><span class="tag-name">&lt;p&gt;</span> <span class="badge">Paragraph</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Groups text into a paragraph with a natural pause before and after.</p>
     <pre><code><span class="xml-tag">&lt;p&gt;</span><span class="xml-text">Welcome to our automated payment system.</span><span class="xml-tag">&lt;/p&gt;</span>
 <span class="xml-tag">&lt;p&gt;</span><span class="xml-text">Please have your account number ready.</span><span class="xml-tag">&lt;/p&gt;</span></code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
@@ -847,7 +875,7 @@ function buildSsmlReferenceHtml(): string {
 
   <!-- ═══════════════ S ═══════════════ -->
   <div class="section" id="s">
-    <h3><span class="tag-name">&lt;s&gt;</span> <span class="badge">Sentence</span></h3>
+    <h3><span class="tag-name">&lt;s&gt;</span> <span class="badge">Sentence</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Adds a natural sentence-level pause.</p>
     <pre><code><span class="xml-tag">&lt;s&gt;</span><span class="xml-text">Your appointment is confirmed.</span><span class="xml-tag">&lt;/s&gt;</span>
 <span class="xml-tag">&lt;s&gt;</span><span class="xml-text">We look forward to seeing you.</span><span class="xml-tag">&lt;/s&gt;</span></code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
@@ -856,7 +884,7 @@ function buildSsmlReferenceHtml(): string {
   <!-- ═══════════════ SAY-AS ═══════════════ -->
   <h2 id="say-as">Pronunciation &amp; Interpretation</h2>
   <div class="section">
-    <h3><span class="tag-name">&lt;say-as&gt;</span> <span class="badge">Most Versatile</span></h3>
+    <h3><span class="tag-name">&lt;say-as&gt;</span> <span class="badge">Most Versatile</span> <span class="badge warn">Neural ⚠️ Partial</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Controls how text is spoken. The most important tag for IVR scripting.</p>
     <table>
       <tr><th><code>interpret-as</code></th><th>Input</th><th>Spoken As</th></tr>
@@ -891,7 +919,7 @@ function buildSsmlReferenceHtml(): string {
 
   <!-- ═══════════════ PHONEME ═══════════════ -->
   <div class="section" id="phoneme">
-    <h3><span class="tag-name">&lt;phoneme&gt;</span> <span class="badge">Custom Pronunciation</span></h3>
+    <h3><span class="tag-name">&lt;phoneme&gt;</span> <span class="badge">Custom Pronunciation</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge warn">Generative ⚠️</span></h3>
     <p class="description">Override pronunciation using IPA or X-SAMPA phonetic alphabet.</p>
     <table>
       <tr><th>Attribute</th><th>Values</th></tr>
@@ -903,7 +931,7 @@ function buildSsmlReferenceHtml(): string {
 
   <!-- ═══════════════ SUB ═══════════════ -->
   <div class="section" id="sub">
-    <h3><span class="tag-name">&lt;sub&gt;</span> <span class="badge">Substitution</span></h3>
+    <h3><span class="tag-name">&lt;sub&gt;</span> <span class="badge">Substitution</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Substitute spoken text for an abbreviation or symbol.</p>
     <pre><code><span class="xml-text">Please visit </span><span class="xml-tag">&lt;sub</span> <span class="xml-attr">alias</span>=<span class="xml-val">"World Wide Web Consortium"</span><span class="xml-tag">&gt;</span><span class="xml-text">W3C</span><span class="xml-tag">&lt;/sub&gt;</span><span class="xml-text"> for details.</span>
 <span class="xml-text">Account type: </span><span class="xml-tag">&lt;sub</span> <span class="xml-attr">alias</span>=<span class="xml-val">"premium plus"</span><span class="xml-tag">&gt;</span><span class="xml-text">PP</span><span class="xml-tag">&lt;/sub&gt;</span><span class="xml-text">.</span></code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
@@ -911,7 +939,7 @@ function buildSsmlReferenceHtml(): string {
 
   <!-- ═══════════════ W ═══════════════ -->
   <div class="section" id="w">
-    <h3><span class="tag-name">&lt;w&gt;</span> <span class="badge">Word Role</span></h3>
+    <h3><span class="tag-name">&lt;w&gt;</span> <span class="badge">Word Role</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Specify word role to disambiguate pronunciation of homographs.</p>
     <table>
       <tr><th><code>role</code></th><th>Meaning</th><th>Example</th></tr>
@@ -927,8 +955,8 @@ function buildSsmlReferenceHtml(): string {
   <!-- ═══════════════ PROSODY ═══════════════ -->
   <h2 id="prosody">Prosody (Rate)</h2>
   <div class="section">
-    <h3><span class="tag-name">&lt;prosody&gt;</span> <span class="badge">Rate Only</span> <span class="badge warn">Neural: rate only</span></h3>
-    <p class="description">Control speech rate. <strong>Neural engine only supports <code>rate</code></strong> — <code>pitch</code> and <code>volume</code> are not supported.</p>
+    <h3><span class="tag-name">&lt;prosody&gt;</span> <span class="badge warn">Neural ⚠️ Rate only</span> <span class="badge warn">Long-form ⚠️ Partial</span> <span class="badge warn">Generative ⚠️ Partial</span></h3>
+    <p class="description">Control speech rate, pitch, and volume. <strong>Neural engine only supports <code>rate</code></strong> — <code>pitch</code> and <code>volume</code> will cause an error. Long-form and generative have partial support.</p>
     <table>
       <tr><th>Attribute</th><th>Values</th></tr>
       <tr><td><code>rate</code></td><td><code>x-slow</code>, <code>slow</code>, <code>medium</code>, <code>fast</code>, <code>x-fast</code>, or percentage (<code>75%</code>, <code>150%</code>)</td></tr>
@@ -945,7 +973,7 @@ function buildSsmlReferenceHtml(): string {
   <!-- ═══════════════ LANG ═══════════════ -->
   <h2 id="lang">Language</h2>
   <div class="section">
-    <h3><span class="tag-name">&lt;lang&gt;</span> <span class="badge">Multilingual</span></h3>
+    <h3><span class="tag-name">&lt;lang&gt;</span> <span class="badge">Multilingual</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge">Generative ✅</span></h3>
     <p class="description">Switch language mid-speech for multilingual IVR flows.</p>
     <pre><code><span class="xml-text">Thank you for calling.</span>
 <span class="xml-tag">&lt;lang</span> <span class="xml-attr">xml:lang</span>=<span class="xml-val">"es-US"</span><span class="xml-tag">&gt;</span><span class="xml-text">Para español, oprima el dos.</span><span class="xml-tag">&lt;/lang&gt;</span>
@@ -955,7 +983,7 @@ function buildSsmlReferenceHtml(): string {
   <!-- ═══════════════ MARK ═══════════════ -->
   <h2 id="mark">Markers</h2>
   <div class="section">
-    <h3><span class="tag-name">&lt;mark&gt;</span> <span class="badge">Bookmark</span></h3>
+    <h3><span class="tag-name">&lt;mark&gt;</span> <span class="badge">Bookmark</span> <span class="badge">Neural ✅</span> <span class="badge">Long-form ✅</span> <span class="badge warn">Generative ⚠️</span></h3>
     <p class="description">Insert a named bookmark — useful for tracking position in the audio stream via Polly's speech marks output.</p>
     <pre><code><span class="xml-tag">&lt;mark</span> <span class="xml-attr">name</span>=<span class="xml-val">"greeting"</span><span class="xml-tag">/&gt;</span>
 <span class="xml-text">Hello, welcome to our service.</span>
@@ -965,16 +993,21 @@ function buildSsmlReferenceHtml(): string {
 
   <!-- ═══════════════ NOT SUPPORTED ═══════════════ -->
   <div class="warn-box" id="unsupported">
-    <h3>⚠️ Not Supported on Neural Engine</h3>
-    <p>These tags only work with the <strong>standard</strong> engine:</p>
+    <h3>⚠️ What You CAN'T Do</h3>
+    <p>These tags will <strong>cause an error</strong> if used with unsupported engines. Polly does not silently ignore them.</p>
     <ul>
-      <li><code>&lt;prosody pitch="..."&gt;</code> — Raise/lower pitch</li>
-      <li><code>&lt;prosody volume="..."&gt;</code> — Change volume</li>
-      <li><code>&lt;emphasis&gt;</code> — Emphasize words</li>
-      <li><code>&lt;amazon:effect name="whispered"&gt;</code> — Whispered speech</li>
-      <li><code>&lt;amazon:effect name="drc"&gt;</code> — Dynamic range compression</li>
-      <li><code>&lt;amazon:auto-breaths&gt;</code> — Natural breathing sounds</li>
+      <li><code>&lt;prosody pitch="..."&gt;</code> — <strong>No pitch control on neural.</strong> Only <code>rate</code> is supported.</li>
+      <li><code>&lt;prosody volume="..."&gt;</code> — <strong>No volume control on neural.</strong> Only <code>rate</code> is supported.</li>
+      <li><code>&lt;emphasis&gt;</code> — <strong>Not available on any engine</strong> (neural, long-form, or generative).</li>
+      <li><code>&lt;amazon:effect name="whispered"&gt;</code> — <strong>Not available</strong> on neural or generative.</li>
+      <li><code>&lt;amazon:effect phonation="soft"&gt;</code> — <strong>Not available</strong> on any current engine.</li>
+      <li><code>&lt;amazon:effect vocal-tract-length&gt;</code> — <strong>Not available</strong> on any current engine.</li>
+      <li><code>&lt;amazon:effect name="drc"&gt;</code> — Dynamic range compression. Works on <strong>standard and long-form only</strong>, not neural or generative.</li>
+      <li><code>&lt;amazon:auto-breaths&gt;</code> — Breathing sounds. <strong>Not available</strong> on any current engine.</li>
+      <li><code>&lt;amazon:domain name="news"&gt;</code> — Newscaster style. <strong>Select neural voices only</strong> (e.g., Matthew, Joanna). Not available on long-form or generative.</li>
+      <li><code>&lt;prosody amazon:max-duration&gt;</code> — Max speech duration constraint. <strong>Not available</strong> on any engine.</li>
     </ul>
+    <p style="margin-top:12px; opacity:0.85">The extension's engine fallback logic will attempt to retry with a simpler engine or strip problematic tags automatically when errors occur.</p>
   </div>
 
   <!-- ═══════════════ TIPS ═══════════════ -->
@@ -1043,6 +1076,11 @@ interface ParsedHelper {
   returns: string;
   returnsType: string;
   examples: ParsedExample[];
+  deprecated: boolean;
+  deprecatedMessage: string;
+  since: string;
+  see: string[];
+  sourceFile?: string;
 }
 
 function parseHelperFile(filePath: string): { helpers: ParsedHelper[]; rawSource: string } {
@@ -1113,7 +1151,24 @@ function parseHelperFile(filePath: string): { helpers: ParsedHelper[]; rawSource
     const exampleLines = lines.filter((l: string) => l.startsWith('@example')).map((l: string) => l.replace(/^@example\s+/, '').trim());
     const example = exampleLines.join('\n');
 
-    helpers.push({ name, params, description, example, isBlock, category, paramDetails, returns, returnsType, examples });
+    // @deprecated [message]
+    const deprecatedLine = lines.find((l: string) => l.startsWith('@deprecated'));
+    const deprecated = !!deprecatedLine;
+    const deprecatedMessage = deprecatedLine ? deprecatedLine.replace(/^@deprecated\s*/, '').trim() : '';
+
+    // @since version
+    const sinceLine = lines.find((l: string) => l.startsWith('@since'));
+    const since = sinceLine ? sinceLine.replace(/^@since\s+/, '').trim() : '';
+
+    // @see helperName (can appear multiple times)
+    const see: string[] = [];
+    for (const l of lines) {
+      if (l.startsWith('@see')) {
+        see.push(l.replace(/^@see\s+/, '').trim());
+      }
+    }
+
+    helpers.push({ name, params, description, example, isBlock, category, paramDetails, returns, returnsType, examples, deprecated, deprecatedMessage, since, see });
   }
 
   // Bare functions without JSDoc
@@ -1124,7 +1179,7 @@ function parseHelperFile(filePath: string): { helpers: ParsedHelper[]; rawSource
     const paramsRaw = match[2];
     const params = paramsRaw.split(',').map((p: string) => p.trim()).filter((p: string) => p && p !== 'options');
     const isBlock = paramsRaw.includes('options');
-    helpers.push({ name, params, description: '', example: '', isBlock, category: '', paramDetails: [], returns: '', returnsType: '', examples: [] });
+    helpers.push({ name, params, description: '', example: '', isBlock, category: '', paramDetails: [], returns: '', returnsType: '', examples: [], deprecated: false, deprecatedMessage: '', since: '', see: [] });
   }
 
   return { helpers, rawSource: raw };
@@ -1247,11 +1302,43 @@ async function showHelperDocs(context: vscode.ExtensionContext) {
   helperDocsPanel.onDidDispose(() => { helperDocsPanel = undefined; }, null, context.subscriptions);
   helperDocsPanel.webview.html = buildHelperDocsHtml(result.allHelpers, loadedHelperPaths, result.fileMap);
 
+  // Polly synthesis helper (reused across multiple handlers)
+  async function synthesizeAndSend(ssmlContent: string, responseType: string, responseId: string, idField: string) {
+    const cfg2 = getConfig();
+    const pollyConfig2: ConstructorParameters<typeof PollyClient>[0] = { region: cfg2.region };
+    if (cfg2.accessKeyId && cfg2.secretAccessKey) {
+      pollyConfig2.credentials = { accessKeyId: cfg2.accessKeyId, secretAccessKey: cfg2.secretAccessKey };
+    }
+    const polly2 = new PollyClient(pollyConfig2);
+    const ssmlText = '<speak>' + ssmlContent + '</speak>';
+    const cmd2 = new SynthesizeSpeechCommand({
+      Text: ssmlText, TextType: 'ssml' as TextType, VoiceId: cfg2.voiceId as VoiceId,
+      Engine: cfg2.engine as Engine, OutputFormat: 'mp3' as OutputFormat, LanguageCode: cfg2.languageCode as LanguageCode,
+    });
+    try {
+      const resp2 = await polly2.send(cmd2);
+      if (resp2.AudioStream) {
+        const chunks2: Uint8Array[] = [];
+        for await (const chunk of resp2.AudioStream as AsyncIterable<Uint8Array>) { chunks2.push(chunk); }
+        const msgOut: Record<string, unknown> = { type: responseType, audio: Buffer.concat(chunks2).toString('base64') };
+        msgOut[idField] = responseId;
+        helperDocsPanel?.webview.postMessage(msgOut);
+      }
+    } catch (pollyErr) {
+      const msgOut: Record<string, unknown> = { type: responseType, error: (pollyErr as Error).message };
+      msgOut[idField] = responseId;
+      helperDocsPanel?.webview.postMessage(msgOut);
+    }
+  }
+
   // Handle messages from the webview
   helperDocsPanel.webview.onDidReceiveMessage(
-    async (msg: { type: string; helperName: string; args: string[] }) => {
+    async (msg: Record<string, unknown>) => {
+      const msgType = msg.type as string;
+      const helperName = msg.helperName as string;
+
       // "Add File" button in webview
-      if (msg.type === 'addFile') {
+      if (msgType === 'addFile') {
         const picked = await vscode.window.showOpenDialog({
           canSelectMany: true,
           filters: { 'JavaScript': ['js'] },
@@ -1271,64 +1358,132 @@ async function showHelperDocs(context: vscode.ExtensionContext) {
       }
 
       // "Remove File" button
-      if (msg.type === 'removeFile') {
-        const fpToRemove = (msg as unknown as { filePath: string }).filePath;
+      if (msgType === 'removeFile') {
+        const fpToRemove = msg.filePath as string;
         loadedHelperPaths = loadedHelperPaths.filter(p => p !== fpToRemove);
         setupWatchers(context);
         refreshDocsPanel();
         return;
       }
 
-      // Try helper / Try & Speak
-      if (msg.type === 'tryHelper' || msg.type === 'tryAndSpeak') {
-        // Find which file has this helper
+      // Try inline helper / Try & Speak
+      if (msgType === 'tryHelper' || msgType === 'tryAndSpeak') {
+        const args = msg.args as string[];
         let helperFn: ((...a: unknown[]) => unknown) | null = null;
         for (const fp of loadedHelperPaths) {
           try {
             delete require.cache[require.resolve(fp)];
             const mod = require(fp);
-            if (typeof mod === 'object' && typeof mod[msg.helperName] === 'function') {
-              helperFn = mod[msg.helperName];
+            if (typeof mod === 'object' && typeof mod[helperName] === 'function') {
+              helperFn = mod[helperName];
               break;
             }
           } catch { /* skip */ }
         }
 
         if (!helperFn) {
-          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result: null, error: 'Helper not found in any loaded file' });
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName, result: null, error: 'Helper not found in any loaded file' });
           return;
         }
 
         try {
-          const result = String(helperFn(...msg.args));
-          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result, error: null });
-
-          if (msg.type === 'tryAndSpeak') {
-            const cfg2 = getConfig();
-            const pollyConfig2: ConstructorParameters<typeof PollyClient>[0] = { region: cfg2.region };
-            if (cfg2.accessKeyId && cfg2.secretAccessKey) {
-              pollyConfig2.credentials = { accessKeyId: cfg2.accessKeyId, secretAccessKey: cfg2.secretAccessKey };
-            }
-            const polly2 = new PollyClient(pollyConfig2);
-            const ssmlText = '<speak>' + result + '</speak>';
-            const cmd2 = new SynthesizeSpeechCommand({
-              Text: ssmlText, TextType: 'ssml' as TextType, VoiceId: cfg2.voiceId as VoiceId,
-              Engine: cfg2.engine as Engine, OutputFormat: 'mp3' as OutputFormat, LanguageCode: cfg2.languageCode as LanguageCode,
-            });
-            try {
-              const resp2 = await polly2.send(cmd2);
-              if (resp2.AudioStream) {
-                const chunks2: Uint8Array[] = [];
-                for await (const chunk of resp2.AudioStream as AsyncIterable<Uint8Array>) { chunks2.push(chunk); }
-                helperDocsPanel?.webview.postMessage({ type: 'speakResult', helperName: msg.helperName, audio: Buffer.concat(chunks2).toString('base64') });
-              }
-            } catch (pollyErr) {
-              helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result: null, error: 'Polly: ' + (pollyErr as Error).message });
-            }
+          const result = String(helperFn(...args));
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName, result, error: null });
+          if (msgType === 'tryAndSpeak') {
+            await synthesizeAndSend(result, 'speakResult', helperName, 'helperName');
           }
         } catch (err) {
-          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName: msg.helperName, result: null, error: (err as Error).message });
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName, result: null, error: (err as Error).message });
         }
+        return;
+      }
+
+      // Try block helper (template + context JSON)
+      if (msgType === 'tryBlockHelper' || msgType === 'tryBlockAndSpeak') {
+        const template = msg.template as string;
+        const contextStr = msg.context as string;
+
+        // Register all loaded helpers into a temporary Handlebars instance
+        const hbs = Handlebars.create();
+        for (const fp of loadedHelperPaths) {
+          try {
+            delete require.cache[require.resolve(fp)];
+            const mod = require(fp);
+            if (typeof mod === 'object') {
+              for (const [name, fn] of Object.entries(mod)) {
+                if (typeof fn === 'function') { hbs.registerHelper(name, fn as Handlebars.HelperDelegate); }
+              }
+            }
+          } catch { /* skip */ }
+        }
+
+        try {
+          const ctx = contextStr ? JSON.parse(contextStr) : {};
+          const compiled = hbs.compile(template);
+          const result = compiled(ctx);
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName, result, error: null });
+          if (msgType === 'tryBlockAndSpeak') {
+            await synthesizeAndSend(result, 'speakResult', helperName, 'helperName');
+          }
+        } catch (err) {
+          helperDocsPanel?.webview.postMessage({ type: 'tryResult', helperName, result: null, error: (err as Error).message });
+        }
+        return;
+      }
+
+      // Listen to example SSML output
+      if (msgType === 'listenExample') {
+        const exampleId = msg.exampleId as string;
+        // exampleId format: "helperName-index" — find the helper and its example
+        const dashIdx = exampleId.lastIndexOf('-');
+        const hName = exampleId.substring(0, dashIdx);
+        const exIdx = parseInt(exampleId.substring(dashIdx + 1), 10);
+
+        const parsed = parseMultipleFiles(loadedHelperPaths);
+        const helper = parsed.allHelpers.find(h => h.name === hName);
+        if (!helper || !helper.examples[exIdx] || !helper.examples[exIdx].output) {
+          helperDocsPanel?.webview.postMessage({ type: 'exampleAudio', exampleId, error: 'Example not found' });
+          return;
+        }
+
+        await synthesizeAndSend(helper.examples[exIdx].output, 'exampleAudio', exampleId, 'exampleId');
+        return;
+      }
+
+      // Load payload data and fill Try It inputs
+      if (msgType === 'loadPayload') {
+        const cfg2 = getConfig();
+        const payloadPath = path.resolve(workspaceRoot, cfg2.payloadFile || 'ivr-payload.json');
+        try {
+          const raw = fs.readFileSync(payloadPath, 'utf8');
+          const payload = JSON.parse(raw);
+
+          // Find matching helper to get its param names
+          const parsed = parseMultipleFiles(loadedHelperPaths);
+          const helper = parsed.allHelpers.find(h => h.name === helperName);
+          if (!helper) {
+            helperDocsPanel?.webview.postMessage({ type: 'payloadFill', helperName, values: [] });
+            return;
+          }
+
+          // Match param names to payload keys (case-insensitive, dot-notation support)
+          const values: string[] = [];
+          const paramNames = helper.paramDetails.length > 0 ? helper.paramDetails.map(p => p.name) : helper.params;
+          for (const pName of paramNames) {
+            // Try exact match, then case-insensitive
+            let val = payload[pName];
+            if (val === undefined) {
+              const key = Object.keys(payload).find(k => k.toLowerCase() === pName.toLowerCase());
+              if (key) { val = payload[key]; }
+            }
+            values.push(val !== undefined ? String(val) : '');
+          }
+
+          helperDocsPanel?.webview.postMessage({ type: 'payloadFill', helperName, values });
+        } catch {
+          vscode.window.showWarningMessage('Could not load payload file: ' + payloadPath);
+        }
+        return;
       }
     },
     undefined,
@@ -1382,13 +1537,16 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
     return '<div class="param-section"><div class="section-label">Parameters</div><table class="param-table"><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Description</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
   }
 
-  // Render examples
+  // Render examples (with listen button for SSML outputs)
   function renderExamples(h: ParsedHelper): string {
     if (h.examples.length === 0 && !h.example) { return ''; }
     const rows: string[] = [];
+    const isSSML = (h.category || '').toUpperCase() === 'SSML';
     if (h.examples.length > 0) {
-      for (const ex of h.examples) {
-        rows.push('<div class="example-pair"><div class="ex-col"><div class="section-label">Input</div><pre class="copyable" onclick="copyPre(this)">' + escapeHtml(ex.input) + '</pre></div>' + (ex.output ? '<div class="ex-col"><div class="section-label">Output</div><pre class="ex-output">' + escapeHtml(ex.output) + '</pre></div>' : '') + '</div>');
+      for (let i = 0; i < h.examples.length; i++) {
+        const ex = h.examples[i];
+        const listenBtn = (isSSML && ex.output) ? '<button class="listen-btn" onclick="listenExample(\'' + h.name + '-' + i + '\', this)" title="Listen with Polly">&#9654; Listen</button><audio id="ex-audio-' + h.name + '-' + i + '" style="display:none"></audio>' : '';
+        rows.push('<div class="example-pair"><div class="ex-col"><div class="section-label">Input</div><pre class="copyable" onclick="copyPre(this)">' + escapeHtml(ex.input) + '</pre></div>' + (ex.output ? '<div class="ex-col"><div class="section-label">Output' + listenBtn + '</div><pre class="ex-output">' + escapeHtml(ex.output) + '</pre></div>' : '') + '</div>');
       }
     } else if (h.example) {
       rows.push('<div class="example-pair"><div class="ex-col"><div class="section-label">Usage</div><pre class="copyable" onclick="copyPre(this)">' + escapeHtml(h.example) + '</pre></div></div>');
@@ -1396,9 +1554,27 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
     return rows.join('');
   }
 
-  // Render try-it section
+  // Render try-it section (supports both inline and block helpers)
   function renderTryIt(h: ParsedHelper): string {
-    if (h.isBlock) { return ''; } // Block helpers need template context, skip for now
+    if (h.isBlock) {
+      // Block helper: template editor + JSON context
+      const placeholderTemplate = '{{#' + h.name + (h.params.length ? ' ' + h.params.map(p => '"value"').join(' ') : '') + '}}\\nContent when true\\n{{else}}\\nContent when false\\n{{/' + h.name + '}}';
+      const placeholderCtx = h.params.length > 0 ? '{ "' + h.params[0] + '": "test" }' : '{}';
+      return '<div class="try-section" id="try-' + h.name + '">' +
+        '<div class="section-label">Try It</div>' +
+        '<div style="margin:6px 0"><label style="font-size:0.72em;text-transform:uppercase;letter-spacing:0.5px;opacity:0.5">Template</label>' +
+        '<textarea class="try-template-input" data-helper="' + h.name + '" placeholder="' + escapeHtml(placeholderTemplate) + '">' + escapeHtml(placeholderTemplate.replace(/\\n/g, '\n')) + '</textarea></div>' +
+        '<div style="margin:6px 0"><label style="font-size:0.72em;text-transform:uppercase;letter-spacing:0.5px;opacity:0.5">Context JSON</label>' +
+        '<textarea class="try-context-input" data-helper="' + h.name + '" placeholder=\'{"key": "value"}\'>' + escapeHtml(placeholderCtx) + '</textarea></div>' +
+        '<div class="try-btn-row">' +
+        '<button class="try-btn" onclick="tryBlockHelper(\'' + h.name + '\')">Run</button>' +
+        '<button class="try-btn speak-btn" onclick="tryBlockAndSpeak(\'' + h.name + '\')">&#9654; Run &amp; Speak</button>' +
+        '</div>' +
+        '<div class="try-result" id="result-' + h.name + '" style="display:none"></div>' +
+        '<audio id="audio-' + h.name + '" style="display:none"></audio>' +
+        '</div>';
+    }
+    // Inline helper: parameter inputs + optional payload fill
     const inputs: string[] = [];
     if (h.paramDetails.length > 0) {
       for (const p of h.paramDetails) {
@@ -1410,7 +1586,7 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
       }
     }
     return '<div class="try-section" id="try-' + h.name + '">' +
-      '<div class="section-label">Try It</div>' +
+      '<div class="section-label">Try It <button class="fill-btn" onclick="fillFromPayload(\'' + h.name + '\')" title="Fill inputs from payload JSON">Fill from Payload</button></div>' +
       '<div class="try-inputs">' + inputs.join('') + '</div>' +
       '<div class="try-btn-row">' +
       '<button class="try-btn" onclick="tryHelper(\'' + h.name + '\')">Run</button>' +
@@ -1441,18 +1617,54 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
 
     // "Copy Raw" — copies the raw SSML output template
     const rawTemplate = getRawTemplate(h);
-    const srcFile = (h as ParsedHelper & { sourceFile?: string }).sourceFile;
+    const srcFile = h.sourceFile;
     const srcBadge = srcFile ? '<span class="source-file-badge">' + escapeHtml(srcFile) + '</span>' : '';
     const copyRawBtn = (h.examples.length > 0 && h.examples[0].output)
       ? '<button class="copy-btn copy-raw-btn" onclick="copySnippet(this, \'' + escapeHtml(rawTemplate).replace(/'/g, '\\&#039;').replace(/"/g, '&quot;') + '\')">Copy Raw SSML</button>'
       : '';
 
-    let card = '<div class="helper-card" id="helper-' + h.name + '" data-name="' + h.name + '" data-cat="' + escapeHtml(h.category || (h.isBlock ? 'Conditional' : 'Utility')) + '">';
-    card += '<div class="helper-header"><span class="helper-name">' + escapeHtml(sig) + '</span>' + srcBadge + badge + retBadge + copyBtn + copyRawBtn + '</div>';
+    // "Copy with <speak>" — wraps the usage in speak tags (SSML helpers only)
+    const isSSML = (h.category || '').toUpperCase() === 'SSML';
+    const copySpeakBtn = isSSML
+      ? '<button class="copy-btn copy-speak-btn" onclick="copySnippet(this, \'<speak>' + escapeHtml(copyText).replace(/'/g, '\\&#039;') + '</speak>\')">Copy with &lt;speak&gt;</button>'
+      : '';
+
+    // Deprecation badge
+    const deprecBadge = h.deprecated ? '<span class="badge deprecated-badge">Deprecated</span>' : '';
+
+    // Since badge
+    const sinceBadge = h.since ? '<span class="since-badge">v' + escapeHtml(h.since) + '</span>' : '';
+
+    const cardClass = 'helper-card' + (h.deprecated ? ' deprecated-card' : '');
+
+    let card = '<div class="' + cardClass + '" id="helper-' + h.name + '" data-name="' + h.name + '" data-cat="' + escapeHtml(h.category || (h.isBlock ? 'Conditional' : 'Utility')) + '">';
+    card += '<div class="helper-header"><span class="helper-name">' + escapeHtml(sig) + '</span>' + srcBadge + badge + deprecBadge + sinceBadge + retBadge + copyBtn + copySpeakBtn + copyRawBtn + '</div>';
+
+    // Deprecation warning message
+    if (h.deprecated && h.deprecatedMessage) {
+      card += '<div class="deprecated-msg">&#9888; Deprecated: ' + escapeHtml(h.deprecatedMessage) + '</div>';
+    } else if (h.deprecated) {
+      card += '<div class="deprecated-msg">&#9888; This helper is deprecated and may be removed in a future version.</div>';
+    }
+
     card += h.description ? '<p class="helper-desc">' + escapeHtml(h.description) + '</p>' : '';
     if (h.returns) { card += '<div class="returns-info"><span class="section-label" style="display:inline">Returns:</span> ' + escapeHtml(h.returns) + '</div>'; }
     card += renderParamTable(h);
     card += renderExamples(h);
+
+    // See also links
+    if (h.see.length > 0) {
+      const seeLinks = h.see.map(s => '<a onclick="scrollToHelper(\'' + escapeHtml(s) + '\')">' + escapeHtml('{{' + s + '}}') + '</a>').join(', ');
+      card += '<div class="see-also"><span class="section-label" style="display:inline">See also:</span> ' + seeLinks + '</div>';
+    } else {
+      // Auto-suggest related helpers from same category
+      const sameCat = helpers.filter(o => o.name !== h.name && (o.category || (o.isBlock ? 'Conditional' : 'Utility')) === (h.category || (h.isBlock ? 'Conditional' : 'Utility')));
+      if (sameCat.length > 0 && sameCat.length <= 5) {
+        const autoLinks = sameCat.map(o => '<a onclick="scrollToHelper(\'' + escapeHtml(o.name) + '\')">' + escapeHtml('{{' + o.name + '}}') + '</a>').join(', ');
+        card += '<div class="see-also"><span class="section-label" style="display:inline">Related:</span> ' + autoLinks + '</div>';
+      }
+    }
+
     card += renderTryIt(h);
     card += '</div>';
     return card;
@@ -1542,6 +1754,60 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
     '.add-file-btn { padding: 4px 14px; background: transparent; border: 1px dashed var(--border); border-radius: 6px; color: var(--accent); font-size: 0.82em; cursor: pointer; transition: all 0.2s; }',
     '.add-file-btn:hover { border-color: var(--accent); background: rgba(55,148,255,0.08); }',
     '.source-file-badge { font-size: 0.65em; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--fg); opacity: 0.5; margin-left: 4px; font-family: var(--vscode-editor-fontFamily, monospace); }',
+    // Cheat sheet
+    '.cheat-sheet { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }',
+    '.cheat-sheet summary { cursor: pointer; font-weight: 600; font-size: 0.9em; }',
+    '.cheat-table { width: 100%; border-collapse: collapse; font-size: 0.82em; margin-top: 8px; }',
+    '.cheat-table th { text-align: left; padding: 4px 10px; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); opacity: 0.6; }',
+    '.cheat-table td { padding: 4px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); font-family: var(--vscode-editor-fontFamily, monospace); }',
+    '.cheat-table tr { cursor: pointer; transition: background 0.15s; }',
+    '.cheat-table tbody tr:hover { background: rgba(55,148,255,0.08); }',
+    '.cheat-table .cat-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }',
+    // Deprecated
+    '.deprecated-card { opacity: 0.6; border-left: 3px solid var(--red); }',
+    '.deprecated-badge { background: rgba(241,76,76,0.15); color: var(--red); }',
+    '.deprecated-msg { font-size: 0.82em; color: var(--red); margin-bottom: 8px; padding: 4px 8px; background: rgba(241,76,76,0.08); border-radius: 4px; }',
+    '.since-badge { background: rgba(86,156,214,0.15); color: var(--blue); font-size: 0.65em; padding: 1px 6px; border-radius: 10px; }',
+    // See also
+    '.see-also { font-size: 0.82em; margin: 8px 0; }',
+    '.see-also a { color: var(--accent); text-decoration: none; cursor: pointer; }',
+    '.see-also a:hover { text-decoration: underline; }',
+    // Copy speak wrapper
+    '.copy-speak-btn { border-color: var(--orange); color: var(--orange); }',
+    '.copy-speak-btn:hover { background: rgba(206,145,120,0.1); }',
+    // Block try-it
+    '.try-template-input { width: 100%; min-height: 60px; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.85em; resize: vertical; outline: none; }',
+    '.try-template-input:focus { border-color: var(--accent); }',
+    '.try-context-input { width: 100%; min-height: 40px; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.85em; resize: vertical; outline: none; }',
+    '.try-context-input:focus { border-color: var(--accent); }',
+    // Listen button
+    '.listen-btn { background: none; border: 1px solid var(--green); color: var(--green); padding: 1px 8px; border-radius: 4px; font-size: 0.72em; cursor: pointer; margin-left: 8px; transition: all 0.2s; }',
+    '.listen-btn:hover { background: rgba(78,201,176,0.1); }',
+    '.listen-btn.loading { opacity: 0.5; pointer-events: none; }',
+    // Guide section
+    '.guide-section { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; margin: 16px 0; }',
+    '.guide-section summary { cursor: pointer; font-weight: 600; padding: 12px 16px; font-size: 0.95em; }',
+    '.guide-content { padding: 0 16px 16px; font-size: 0.88em; line-height: 1.7; }',
+    '.guide-content h3 { font-size: 0.95em; margin: 14px 0 6px; color: var(--accent); }',
+    '.guide-content code { background: rgba(0,0,0,0.2); padding: 1px 5px; border-radius: 3px; font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.92em; }',
+    '.guide-content pre { margin: 8px 0; }',
+    '.guide-content ul { margin: 4px 0; padding-left: 20px; }',
+    '.guide-content li { margin: 2px 0; }',
+    // Payload picker
+    '.payload-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }',
+    '.payload-select { padding: 4px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--fg); font-family: var(--vscode-editor-fontFamily, monospace); font-size: 0.82em; outline: none; flex: 1; }',
+    '.payload-select:focus { border-color: var(--accent); }',
+    '.fill-btn { padding: 3px 10px; background: transparent; border: 1px solid var(--accent); border-radius: 4px; color: var(--accent); font-size: 0.72em; cursor: pointer; white-space: nowrap; }',
+    '.fill-btn:hover { background: rgba(55,148,255,0.08); }',
+    // Export bar
+    '.export-bar { display: flex; gap: 8px; margin: 12px 0; }',
+    '.export-btn { padding: 5px 14px; background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--fg); font-size: 0.82em; cursor: pointer; transition: all 0.2s; }',
+    '.export-btn:hover { border-color: var(--accent); color: var(--accent); }',
+    // Keyboard shortcut hint
+    '.kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--border); border-radius: 3px; font-size: 0.75em; font-family: var(--vscode-editor-fontFamily, monospace); background: rgba(255,255,255,0.04); margin: 0 2px; }',
+    '.shortcut-hint { font-size: 0.75em; opacity: 0.4; margin-left: 8px; }',
+    // Print styles
+    '@media print { body { background: #fff; color: #000; } .tab-bar, .try-section, .search-bar, .export-bar, .add-file-btn, .chip-remove, .copy-btn, .listen-btn, .shortcut-hint, .toast, .guide-section { display: none !important; } .helper-card { border: 1px solid #ccc; break-inside: avoid; } .category-section { display: block !important; } pre { background: #f5f5f5; border-color: #ccc; } .stat { border-color: #ccc; } .cheat-sheet { border-color: #ccc; } }',
     '</style>',
   ].join('\n');
 
@@ -1558,8 +1824,30 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
   }
   body.push('</div>');
 
+  // Export bar
+  body.push('<div class="export-bar">');
+  body.push('<button class="export-btn" onclick="exportMarkdown()">Export as Markdown</button>');
+  body.push('<button class="export-btn" onclick="window.print()">Print View</button>');
+  body.push('<span class="shortcut-hint"><span class="kbd">/</span> search &middot; <span class="kbd">J</span>/<span class="kbd">K</span> navigate &middot; <span class="kbd">Esc</span> clear</span>');
+  body.push('</div>');
+
+  // Cheat sheet
+  if (helpers.length > 0) {
+    body.push('<details class="cheat-sheet" open>');
+    body.push('<summary>Quick Reference</summary>');
+    body.push('<table class="cheat-table"><thead><tr><th>Helper</th><th>Category</th><th>Type</th><th>Description</th></tr></thead><tbody>');
+    for (const h of helpers) {
+      const cat = h.category || (h.isBlock ? 'Conditional' : 'Utility');
+      const m = getCatMeta(cat);
+      const sig = h.isBlock ? '{{#' + h.name + '}}' : '{{' + h.name + '}}';
+      const depIcon = h.deprecated ? ' <span style="color:var(--red)" title="Deprecated">&#9888;</span>' : '';
+      body.push('<tr onclick="scrollToHelper(\'' + h.name + '\')"><td>' + escapeHtml(sig) + depIcon + '</td><td><span class="cat-dot" style="background:' + m.color + '"></span>' + escapeHtml(cat) + '</td><td>' + (h.isBlock ? 'Block' : 'Inline') + '</td><td style="font-family:inherit;opacity:0.7">' + escapeHtml(h.description.substring(0, 80)) + (h.description.length > 80 ? '...' : '') + '</td></tr>');
+    }
+    body.push('</tbody></table></details>');
+  }
+
   // Search
-  body.push('<input class="search-bar" type="text" placeholder="Search helpers..." oninput="filterHelpers(this.value)" />');
+  body.push('<input class="search-bar" id="search-bar" type="text" placeholder="Search helpers...  (press / to focus)" oninput="filterHelpers(this.value)" />');
 
   // Tabs
   if (helpers.length > 0) {
@@ -1585,7 +1873,29 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
     body.push('<div style="text-align:center;padding:40px;opacity:0.5"><h2 style="border:none;justify-content:center">No helpers found</h2><p>Make sure your helpers file exports an object of functions.</p></div>');
   }
 
-  // Source
+  // Writing Your Own Helper guide
+  body.push('<details class="guide-section">');
+  body.push('<summary>Writing Your Own Helper</summary>');
+  body.push('<div class="guide-content">');
+  body.push('<h3>Export Patterns</h3>');
+  body.push('<p>Your helper file can use either of two export patterns:</p>');
+  body.push('<p><strong>Pattern A &mdash; Object export</strong> (recommended):</p>');
+  body.push('<pre>module.exports = {\n  myHelper(param1, param2) {\n    return `result: ${param1}`;\n  },\n};</pre>');
+  body.push('<p><strong>Pattern B &mdash; Function export</strong> (for advanced registration):</p>');
+  body.push('<pre>module.exports = (Handlebars) =&gt; {\n  Handlebars.registerHelper(\'myHelper\', function(param1) {\n    return new Handlebars.SafeString(`&lt;speak&gt;${param1}&lt;/speak&gt;`);\n  });\n};</pre>');
+  body.push('<h3>JSDoc Tags for Auto-Documentation</h3>');
+  body.push('<p>Add JSDoc comments above each helper to generate rich documentation in this panel:</p>');
+  body.push('<pre>/**\n * Short description of what the helper does.\n *\n * @category SSML|Conditional|Utility\n * @param {string} name - Description of the param\n * @param {number} [optionalParam] - Brackets = optional\n * @returns {string} What the helper returns\n * @example {{myHelper "hello"}}\n * @output &lt;say-as interpret-as="characters"&gt;hello&lt;/say-as&gt;\n * @since 1.2.0\n * @see otherHelper\n * @deprecated Use newHelper instead\n */</pre>');
+  body.push('<h3>Inline vs. Block Helpers</h3>');
+  body.push('<ul>');
+  body.push('<li><strong>Inline helpers</strong> return a value: <code>{{myHelper arg}}</code></li>');
+  body.push('<li><strong>Block helpers</strong> accept an <code>options</code> parameter and wrap content:<br/><code>{{#myBlock arg}}...{{else}}...{{/myBlock}}</code></li>');
+  body.push('<li>Block helpers use <code>options.fn(this)</code> for the main block and <code>options.inverse(this)</code> for the <code>{{else}}</code> block</li>');
+  body.push('</ul>');
+  body.push('<h3>Starter Template</h3>');
+  body.push('<pre class="copyable" onclick="copyPre(this)">/**\n * TODO: describe your helper.\n *\n * @category Utility\n * @param {string} value - The input value\n * @returns {string} The transformed value\n * @example {{myNewHelper "test"}}\n * @output test\n */\nmyNewHelper(value) {\n  return String(value);\n},</pre>');
+  body.push('</div></details>');
+
   // Loaded files bar with add/remove
   body.push('<h2>Loaded Files</h2>');
   body.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">');
@@ -1604,20 +1914,57 @@ function buildHelperDocsHtml(helpers: ParsedHelper[], filePaths: string[], fileM
     body.push('<details class="source-toggle"><summary>View raw source &mdash; ' + escapeHtml(fm.fileName) + '</summary><div class="source-block"><pre>' + escapeHtml(fm.rawSource) + '</pre></div></details>');
   }
 
+  // Build helpers data for JS (used by export, payload fill, etc.)
+  const helpersJson = JSON.stringify(helpers.map(h => ({
+    name: h.name, params: h.params, description: h.description, category: h.category || (h.isBlock ? 'Conditional' : 'Utility'),
+    isBlock: h.isBlock, examples: h.examples, deprecated: h.deprecated, since: h.since,
+  })));
+
   // Script
   const script = '<div class="toast" id="toast"></div><script>' +
     'var vscode=acquireVsCodeApi();' +
+    'var helpersData=' + helpersJson + ';' +
+    'var payloadData=null;' +
     'function showToast(t){var e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1500);}' +
-    'function copySnippet(btn,text){navigator.clipboard.writeText(text).then(function(){btn.textContent="Copied!";btn.classList.add("copied");showToast("Copied: "+text);setTimeout(function(){btn.textContent="Copy";btn.classList.remove("copied")},1500)});}' +
-    'function copyPre(el){var t=el.textContent;navigator.clipboard.writeText(t).then(function(){showToast("Copied: "+t)});}' +
+    'function copySnippet(btn,text){navigator.clipboard.writeText(text).then(function(){var orig=btn.textContent;btn.textContent="Copied!";btn.classList.add("copied");showToast("Copied!");setTimeout(function(){btn.textContent=orig;btn.classList.remove("copied")},1500)});}' +
+    'function copyPre(el){var t=el.textContent;navigator.clipboard.writeText(t).then(function(){showToast("Copied!")});}' +
     'function switchTab(cat){document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active")});document.querySelector("[data-tab=\\""+cat+"\\"]").classList.add("active");document.querySelectorAll(".category-section").forEach(function(s){s.style.display=(cat==="all"||s.dataset.cat===cat)?"block":"none"});}' +
     'function filterHelpers(q){q=q.toLowerCase();document.querySelectorAll(".helper-card").forEach(function(c){c.style.display=c.dataset.name.toLowerCase().includes(q)?"block":"none"});document.querySelectorAll(".category-section").forEach(function(s){var vis=s.querySelectorAll(".helper-card[style*=block]").length||!q;s.style.display=vis?"block":"none"});}' +
     'function addFile(){vscode.postMessage({type:"addFile"});}' +
     'function removeFile(fp){vscode.postMessage({type:"removeFile",filePath:fp});}' +
+    // Scroll to helper (for cheat sheet + see also)
+    'function scrollToHelper(name){var el=document.getElementById("helper-"+name);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.style.boxShadow="0 0 0 2px var(--accent)";setTimeout(function(){el.style.boxShadow=""},2000);}}' +
+    // Inline helper try-it
     'function getTriArgs(name){var el=document.getElementById("try-"+name);var inputs=el.querySelectorAll(".try-input");var args=[];inputs.forEach(function(inp){args.push(inp.value)});return args;}' +
     'function tryHelper(name){var args=getTriArgs(name);var res=document.getElementById("result-"+name);res.style.display="block";res.className="try-result";res.textContent="Running...";vscode.postMessage({type:"tryHelper",helperName:name,args:args});}' +
     'function tryAndSpeak(name){var args=getTriArgs(name);var res=document.getElementById("result-"+name);res.style.display="block";res.className="try-result";res.textContent="Running & sending to Polly...";vscode.postMessage({type:"tryAndSpeak",helperName:name,args:args});}' +
-    'window.addEventListener("message",function(e){var m=e.data;if(m.type==="tryResult"){var el=document.getElementById("result-"+m.helperName);if(m.error){el.className="try-result error";el.textContent="Error: "+m.error}else{el.className="try-result success";el.textContent=m.result}el.style.display="block"}if(m.type==="speakResult"){var a=document.getElementById("audio-"+m.helperName);if(a){a.src="data:audio/mpeg;base64,"+m.audio;a.style.display="block";a.play()}}});' +
+    // Block helper try-it
+    'function tryBlockHelper(name){var el=document.getElementById("try-"+name);var tpl=el.querySelector(".try-template-input").value;var ctx=el.querySelector(".try-context-input").value;var res=document.getElementById("result-"+name);res.style.display="block";res.className="try-result";res.textContent="Running...";vscode.postMessage({type:"tryBlockHelper",helperName:name,template:tpl,context:ctx});}' +
+    'function tryBlockAndSpeak(name){var el=document.getElementById("try-"+name);var tpl=el.querySelector(".try-template-input").value;var ctx=el.querySelector(".try-context-input").value;var res=document.getElementById("result-"+name);res.style.display="block";res.className="try-result";res.textContent="Running & sending to Polly...";vscode.postMessage({type:"tryBlockAndSpeak",helperName:name,template:tpl,context:ctx});}' +
+    // Listen to example output
+    'function listenExample(id,btn){btn.classList.add("loading");btn.textContent="Loading...";vscode.postMessage({type:"listenExample",exampleId:id});}' +
+    // Fill from payload
+    'function fillFromPayload(name){vscode.postMessage({type:"loadPayload",helperName:name});}' +
+    // Export as Markdown
+    'function exportMarkdown(){var md="# Helper Documentation\\n\\n";for(var i=0;i<helpersData.length;i++){var h=helpersData[i];var sig=h.isBlock?"{{#"+h.name+"}}":"{{"+h.name+(h.params.length?" "+h.params.join(" "):"")+"}}";;md+="## "+sig+"\\n\\n";if(h.deprecated)md+="> **Deprecated**\\n\\n";if(h.since)md+="*Since v"+h.since+"*\\n\\n";if(h.description)md+=h.description+"\\n\\n";md+="**Category:** "+h.category+"  \\n";md+="**Type:** "+(h.isBlock?"Block":"Inline")+"\\n\\n";if(h.examples.length>0){md+="### Examples\\n\\n";for(var j=0;j<h.examples.length;j++){md+="```handlebars\\n"+h.examples[j].input+"\\n```\\n";if(h.examples[j].output)md+="Output: `"+h.examples[j].output+"`\\n\\n"}}md+="---\\n\\n"}navigator.clipboard.writeText(md).then(function(){showToast("Markdown copied to clipboard!")});}' +
+    // Keyboard shortcuts
+    'document.addEventListener("keydown",function(e){' +
+    'var tag=document.activeElement.tagName.toLowerCase();' +
+    'if(tag==="input"||tag==="textarea"){if(e.key==="Escape"){document.activeElement.blur();var sb=document.getElementById("search-bar");sb.value="";filterHelpers("");}return;}' +
+    'if(e.key==="/"){e.preventDefault();document.getElementById("search-bar").focus();return;}' +
+    'if(e.key==="Escape"){var sb=document.getElementById("search-bar");sb.value="";filterHelpers("");sb.blur();return;}' +
+    'if(e.key==="j"||e.key==="k"){var cards=Array.from(document.querySelectorAll(".helper-card")).filter(function(c){return c.style.display!=="none"});if(cards.length===0)return;' +
+    'var current=-1;for(var i=0;i<cards.length;i++){var r=cards[i].getBoundingClientRect();if(r.top>=0&&r.top<window.innerHeight/2){current=i;break;}}' +
+    'var next=e.key==="j"?Math.min(current+1,cards.length-1):Math.max(current-1,0);' +
+    'cards[next].scrollIntoView({behavior:"smooth",block:"center"});}' +
+    '});' +
+    // Message handler
+    'window.addEventListener("message",function(e){var m=e.data;' +
+    'if(m.type==="tryResult"){var el=document.getElementById("result-"+m.helperName);if(m.error){el.className="try-result error";el.textContent="Error: "+m.error}else{el.className="try-result success";el.textContent=m.result}el.style.display="block"}' +
+    'if(m.type==="speakResult"){var a=document.getElementById("audio-"+m.helperName);if(a){a.src="data:audio/mpeg;base64,"+m.audio;a.style.display="block";a.play()}}' +
+    'if(m.type==="exampleAudio"){var a=document.getElementById("ex-audio-"+m.exampleId);var btn=document.querySelector("[onclick*=\\"listenExample(\'"+m.exampleId+"\'\\"]");if(btn){btn.classList.remove("loading");btn.textContent="\\u25B6 Listen";}if(a&&m.audio){a.src="data:audio/mpeg;base64,"+m.audio;a.style.display="block";a.play();}else if(btn&&m.error){showToast("Error: "+m.error);}}' +
+    'if(m.type==="payloadFill"){var el=document.getElementById("try-"+m.helperName);if(el&&m.values){var inputs=el.querySelectorAll(".try-input");for(var i=0;i<inputs.length&&i<m.values.length;i++){inputs[i].value=m.values[i];}showToast("Filled from payload");}}' +
+    '});' +
     '<\/script>';
 
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>' + css + '</head><body>' + body.join('') + script + '</body></html>';
@@ -2208,8 +2555,9 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   }
 
   function copyExSSML(btn) {
-    const ssml = btn.closest('.example').getAttribute('data-ssml');
-    navigator.clipboard.writeText(ssml).then(() => showToast('Copied!'));
+    var ssml = btn.closest('.example').getAttribute('data-ssml');
+    var inner = ssml.replace(/^<speak>/, '').replace(/<\/speak>$/, '');
+    navigator.clipboard.writeText(inner).then(function() { showToast('Copied: ' + inner); });
   }
 
   // ─── Red Room ───

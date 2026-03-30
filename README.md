@@ -366,22 +366,42 @@ See [Custom Helpers](#%EF%B8%8F-custom-helpers) for the self-documenting JSDoc f
 
 When rendered output starts with `<speak>`, IVR Preview automatically sends it as SSML. The preview panel shows an **SSML** badge to confirm.
 
-### Supported Tags — Neural Engine
+### SSML Tag Availability by Engine
 
-| Tag | Purpose | Example |
-|:---|:---|:---|
-| `<break>` | Pause (up to 10s) | `<break time="500ms"/>` |
-| `<say-as>` | Pronunciation control | `<say-as interpret-as="telephone">...` |
-| `<sub>` | Spoken substitution | `<sub alias="World Wide Web">WWW</sub>` |
-| `<phoneme>` | IPA / X-SAMPA pronunciation | `<phoneme alphabet="ipa" ph="pɪˈkɑːn">pecan</phoneme>` |
-| `<prosody>` | Speech rate | `<prosody rate="slow">...</prosody>` |
-| `<lang>` | Language switch | `<lang xml:lang="es-US">Hola</lang>` |
-| `<p>` / `<s>` | Paragraph / sentence | `<s>First sentence.</s>` |
-| `<w>` | Word role | `<w role="amazon:VB">read</w>` |
-| `<mark>` | Position bookmark | `<mark name="section2"/>` |
+| Tag | Purpose | Neural | Long-form | Generative |
+| :--- | :--- | :---: | :---: | :---: |
+| `<break>` | Pause (up to 10s) | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+| `<lang>` | Language switch | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+| `<mark>` | Custom position bookmark | :white_check_mark: | :white_check_mark: | :warning: Partial |
+| `<p>` / `<s>` | Paragraph / sentence breaks | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+| `<phoneme>` | IPA / X-SAMPA pronunciation | :white_check_mark: | :white_check_mark: | :warning: Partial |
+| `<prosody>` | Volume, rate, pitch control | :warning: **Rate only** | :warning: Partial | :warning: Partial |
+| `<say-as>` | Pronunciation control | :warning: Partial | :white_check_mark: | :white_check_mark: |
+| `<speak>` | SSML root element | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+| `<sub>` | Spoken substitution | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+| `<w>` | Word role (verb/noun) | :white_check_mark: | :white_check_mark: | :white_check_mark: |
 
-> [!NOTE]
-> Neural engine supports `<prosody rate>` only — **not** pitch or volume. Run **IVR Preview: SSML Reference** from the Command Palette for full interactive docs.
+#### What you CAN do
+
+- **Pauses, structure, and pacing** — `<break>`, `<p>`, `<s>` work everywhere across all engines
+- **Pronunciation control** — `<phoneme>`, `<sub>`, `<w>`, and `<lang>` are fully supported on neural and long-form
+- **Speech rate** — `<prosody rate="slow">` works on neural (the default engine)
+- **Full `<say-as>` support** — all interpret types (cardinal, telephone, date, etc.) on long-form and generative
+- **SSML auto-detection** — IVR Preview automatically detects `<speak>` tags and sets the correct text type
+
+#### What you CAN'T do
+
+- **No pitch or volume on neural** — `<prosody pitch>` and `<prosody volume>` are ignored; only `rate` is supported
+- **No `<emphasis>`** — not available on any engine (neural, long-form, or generative)
+- **No `<amazon:effect>`** — whispered speech, DRC, vocal-tract-length, and soft phonation are **not available** on neural or generative (DRC works on standard only)
+- **No `<amazon:auto-breaths>`** — breathing effects not available on any current engine
+- **No `<amazon:domain name="news">`** — newscaster style is limited to select neural voices only
+- **No `<prosody amazon:max-duration>`** — max-duration constraint is not available on any engine
+
+> [!WARNING]
+> Using unsupported SSML tags will cause an error — Polly does not silently ignore them. The extension's engine fallback logic will attempt to retry with a simpler engine or strip problematic tags automatically.
+>
+> Run **IVR Preview: SSML Reference** from the Command Palette for full interactive docs with copy-paste examples, or **Prosody Demo** to experiment with rate/pitch/volume sliders live.
 
 ### `say-as` Interpret Types
 

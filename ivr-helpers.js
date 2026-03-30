@@ -22,6 +22,9 @@ module.exports = {
    * @output <say-as interpret-as="cardinal">247</say-as> dollars and <say-as interpret-as="cardinal">50</say-as> cents
    * @example {{speakCurrency 100}}
    * @output <say-as interpret-as="cardinal">100</say-as> dollars
+   * @since 1.0.0
+   * @see speakDate
+   * @see spellDigits
    */
   speakCurrency(amount) {
     const num = parseFloat(amount);
@@ -97,6 +100,9 @@ module.exports = {
    * @returns {string} The rendered block content or inverse
    * @example {{#ifEq status "overdue"}}You owe money{{else}}You're all set{{/ifEq}}
    * @output You owe money (when status is "overdue")
+   * @since 1.0.0
+   * @see ifNe
+   * @see ifGt
    */
   ifEq(a, b, options) {
     return String(a) === String(b) ? options.fn(this) : options.inverse(this);

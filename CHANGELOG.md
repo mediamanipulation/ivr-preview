@@ -9,6 +9,21 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+- **SSML Reference Panel** command (`Ctrl+Shift+P` → "IVR Preview: SSML Reference") — interactive documentation with every Polly SSML tag, usage examples, and copy buttons
+- **Prosody Demo & Red Room Reverser** command — interactive prosody playground with pitch/rate/volume sliders that generate SSML in real time, prosody examples with individual play buttons, combined effects (whisper, announcement tones), and a Red Room Reverser with three reversal methods (Simple Reverse, Phonetic Red Room, Reversed Speech Only), prosody overlays (Creepy, Whisper, Deep, Ethereal), and preset Twin Peaks quotes
+- **Helper Documentation Panel** command — auto-generated OpenAPI-style docs from JSDoc comments with search/filter, category tabs, parameter tables, example pairs, "Try It" live execution, "Run & Speak" with Polly playback, copy usage/raw SSML buttons, and source file badges
+- **Multiple helper files support** — configure an array of helper files in settings, auto-detection of common filenames (`ivr-helpers.js`, `helpers.js`, `handlebars-helpers.js`), file picker dialog when no helpers configured, and dynamic add/remove from the Helper Docs panel UI
+- **Payload auto-loading** in Helper Docs — auto-fills "Try It" inputs from payload data with case-insensitive parameter matching
+- **Extended JSDoc tags** for helper documentation — `@category`, `@deprecated`, `@since`, `@see`, and multiple `@example`/`@output` pairs per helper
+- **Block helper support** in Helper Docs — detection and "Try It" execution of block helpers with template content and context
+- **File system watchers** — Helper Docs panel auto-refreshes when helper files are saved or modified
+- **Language code display** — selected language code shown in the audio preview panel
+
+### Improved
+- **Engine fallback logic** — three-tier retry for prosody/SSML: neural → standard → strip prosody tags, with neural-only voice detection and safe fallback voices per language
+- **SSML normalization** — automatic conversion of `<p>` tags to `<s>`, removal of nested `<s>` tags, and BOM handling
+
 ## [1.0.0] — 2025-03-10
 
 ### Added
