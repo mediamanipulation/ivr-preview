@@ -67,8 +67,9 @@ Helpers and payload data reload on every preview. Edit → Save → Listen. No r
 ### 📖 SSML Reference Panel
 Built-in interactive documentation with every Polly SSML tag, examples, and copy buttons.
 
-### 🎛️ Prosody Demo & Red Room Reverser
-Interactive prosody playground with pitch/rate/volume sliders. Includes a Red Room Reverser effect with preset Twin Peaks quotes.
+### 🎛️ SSML Tag Explorer
+
+Interactive SSML playground covering every Polly tag: Break, Say-As, Phoneme, Prosody (pitch/rate/volume), plus a Red Room Reverser with preset Twin Peaks quotes.
 
 ### 📚 Auto-Generated Helper Docs
 OpenAPI-style documentation panel auto-generated from your helper files. Includes parameter tables, "Try It" with live execution, "Run & Speak" with Polly playback, and multi-file support.
@@ -164,7 +165,7 @@ Hit **`Ctrl+Shift+Space`** — done.
 
 | Action | Command Palette |
 |:---|:---|
-| **Prosody Demo & Red Room Reverser** | `IVR Preview: Prosody Demo & Red Room Reverser` |
+| **SSML Demo — Polly Tag Explorer** | `IVR Preview: SSML Demo — Polly Tag Explorer` |
 | **Helper Documentation** | `IVR Preview: Helper Documentation` |
 | **SSML Reference** | `IVR Preview: SSML Reference` |
 | **Change Voice** | `IVR Preview: Change Voice` |
@@ -325,11 +326,14 @@ Use in templates as `{{callerName}}`, `{{{speakCurrency balance}}}`, etc.
 
 ---
 
-## 🎛️ Prosody Demo & Red Room Reverser
+## 🎛️ SSML Demo — Polly Tag Explorer
 
-Run **`IVR Preview: Prosody Demo & Red Room Reverser`** from the Command Palette to open an interactive panel with:
+Run **`IVR Preview: SSML Demo — Polly Tag Explorer`** from the Command Palette to open an interactive panel with:
 
 - **Playground** — Sliders for pitch, rate, and volume that generate Polly-ready SSML in real time. Click "Speak with Polly" to hear the result using your configured voice and credentials.
+- **Break (Pauses)** — Strength presets and explicit durations with live Polly playback.
+- **Say-As (Interpretation)** — Cardinal, ordinal, digits, telephone, date, and other interpret-as types with examples.
+- **Phoneme** — IPA and X-SAMPA pronunciation examples with play buttons.
 - **Prosody Examples** — Pitch (semitones, percentage, constants), rate (relative, absolute, constants), and volume (decibels, constants) with individual "Polly" play buttons.
 - **Combined Examples** — Whisper effects, announcement tones, and other creative combinations.
 - **Red Room Reverser** — Recreate the eerie reversed-speech effect:
@@ -339,6 +343,7 @@ Run **`IVR Preview: Prosody Demo & Red Room Reverser`** from the Command Palette
   - Prosody overlays: Creepy, Whisper, Deep, Ethereal
   - Preset Twin Peaks quotes ready to play
 - **Quick Reference** — All prosody value formats in one table.
+- **Navigation bar** — Jump links to each section for quick access.
 
 ---
 
@@ -401,7 +406,7 @@ When rendered output starts with `<speak>`, IVR Preview automatically sends it a
 > [!WARNING]
 > Using unsupported SSML tags will cause an error — Polly does not silently ignore them. The extension's engine fallback logic will attempt to retry with a simpler engine or strip problematic tags automatically.
 >
-> Run **IVR Preview: SSML Reference** from the Command Palette for full interactive docs with copy-paste examples, or **Prosody Demo** to experiment with rate/pitch/volume sliders live.
+> Run **IVR Preview: SSML Reference** from the Command Palette for full interactive docs with copy-paste examples, or **SSML Demo — Polly Tag Explorer** to experiment with rate/pitch/volume sliders live.
 
 ### `say-as` Interpret Types
 

@@ -1982,7 +1982,7 @@ function showProsodyDemo(context: vscode.ExtensionContext) {
 
   prosodyPanel = vscode.window.createWebviewPanel(
     'ivrProsodyDemo',
-    '🎛️ Prosody Demo & Red Room Reverser',
+    '🎛️ SSML Demo — Polly Tag Explorer',
     vscode.ViewColumn.Beside,
     { enableScripts: true, retainContextWhenHidden: true }
   );
@@ -2181,6 +2181,9 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 
   .status { font-size: 0.82em; opacity: 0.6; margin-top: 4px; }
 
+  .nav-link { padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.78em; font-weight: 600; color: var(--fg); text-decoration: none; transition: border-color 0.2s, color 0.2s; }
+  .nav-link:hover { border-color: var(--accent); color: var(--accent); }
+
   .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 16px; font-size: 0.85em; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100; }
   .toast.show { opacity: 1; }
 
@@ -2192,13 +2195,26 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 </head>
 <body>
 
-<h1>Prosody Demo & Red Room Reverser
+<h1>SSML Demo — Polly Tag Explorer
   <small>Using ${escapeHtml(cfg.voiceId)} (${escapeHtml(cfg.engine)}) via your extension settings</small>
 </h1>
 <p class="status">Connected to Polly: <strong>${escapeHtml(cfg.region)}</strong> &bull; Voice: <span class="badge badge-voice">${escapeHtml(cfg.voiceId)}</span> &bull; Engine: <span class="badge">${escapeHtml(cfg.engine)}</span></p>
 
+<div class="nav-bar" style="display:flex;flex-wrap:wrap;gap:6px;margin:16px 0">
+  <a href="#playground" class="nav-link">Playground</a>
+  <a href="#break-section" class="nav-link">Break</a>
+  <a href="#say-as-section" class="nav-link">Say-As</a>
+  <a href="#phoneme-section" class="nav-link">Phoneme</a>
+  <a href="#pitch-section" class="nav-link">Pitch</a>
+  <a href="#rate-section" class="nav-link">Rate</a>
+  <a href="#volume-section" class="nav-link">Volume</a>
+  <a href="#combined-section" class="nav-link">Combined</a>
+  <a href="#redroom-section" class="nav-link" style="color:var(--red)">Red Room</a>
+  <a href="#ref-section" class="nav-link">Reference</a>
+</div>
+
 <!-- ═══ PLAYGROUND ═══ -->
-<h2>Interactive Playground</h2>
+<h2 id="playground">Interactive Playground</h2>
 <div class="card">
   <p class="card-desc">Adjust sliders to build SSML, then speak it through Polly using your extension credentials.</p>
 
@@ -2239,8 +2255,126 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   </div>
 </div>
 
+<!-- ═══ BREAK ═══ -->
+<h2 id="break-section">Break (Pauses)</h2>
+<div class="card">
+  <p class="card-desc">Insert pauses using strength presets or explicit durations. Essential for natural-sounding IVR prompts.</p>
+  <div class="example" data-ssml='<speak>Your account balance is <break strength="strong"/> one hundred and fifty dollars.</speak>'>
+    <div class="example-title">Strength: strong <span class="badge">sentence pause</span></div>
+    <div class="code-block">Your account balance is <span class="tag">&lt;break</span> <span class="attr">strength</span>=<span class="val">"strong"</span><span class="tag">/&gt;</span> one hundred and fifty dollars.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Your account balance is <break strength="x-strong"/> one hundred and fifty dollars.</speak>'>
+    <div class="example-title">Strength: x-strong <span class="badge">paragraph pause</span></div>
+    <div class="code-block">Your account balance is <span class="tag">&lt;break</span> <span class="attr">strength</span>=<span class="val">"x-strong"</span><span class="tag">/&gt;</span> one hundred and fifty dollars.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Press 1 for sales. <break time="1s"/> Press 2 for support. <break time="1s"/> Press 3 to repeat.</speak>'>
+    <div class="example-title">Timed: 1 second <span class="badge">IVR menu</span></div>
+    <div class="code-block">Press 1 for sales. <span class="tag">&lt;break</span> <span class="attr">time</span>=<span class="val">"1s"</span><span class="tag">/&gt;</span> Press 2 for support. <span class="tag">&lt;break</span> <span class="attr">time</span>=<span class="val">"1s"</span><span class="tag">/&gt;</span> Press 3 to repeat.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Please hold. <break time="3s"/> Thank you for waiting.</speak>'>
+    <div class="example-title">Timed: 3 seconds <span class="badge">long pause</span></div>
+    <div class="code-block">Please hold. <span class="tag">&lt;break</span> <span class="attr">time</span>=<span class="val">"3s"</span><span class="tag">/&gt;</span> Thank you for waiting.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>No pause after this period.<break strength="none"/> See? No pause at all.</speak>'>
+    <div class="example-title">Strength: none <span class="badge">remove natural pause</span></div>
+    <div class="code-block">No pause after this period.<span class="tag">&lt;break</span> <span class="attr">strength</span>=<span class="val">"none"</span><span class="tag">/&gt;</span> See? No pause at all.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+</div>
+
+<!-- ═══ SAY-AS ═══ -->
+<h2 id="say-as-section">Say-As (Interpretation)</h2>
+<div class="card">
+  <p class="card-desc">Control how Polly interprets numbers, dates, phone numbers, and more. Critical for IVR scripts with dynamic data.</p>
+  <div class="example" data-ssml='<speak>Your confirmation number is <say-as interpret-as="characters">ABC123</say-as>.</speak>'>
+    <div class="example-title">Spell Out <span class="badge">characters</span></div>
+    <div class="code-block">Your confirmation number is <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"characters"</span><span class="tag">&gt;</span>ABC123<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Your balance is <say-as interpret-as="cardinal">1234</say-as> dollars.</speak>'>
+    <div class="example-title">Cardinal Number <span class="badge">cardinal</span></div>
+    <div class="code-block">Your balance is <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"cardinal"</span><span class="tag">&gt;</span>1234<span class="tag">&lt;/say-as&gt;</span> dollars.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>You are <say-as interpret-as="ordinal">3</say-as> in the queue.</speak>'>
+    <div class="example-title">Ordinal Number <span class="badge">ordinal</span></div>
+    <div class="code-block">You are <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"ordinal"</span><span class="tag">&gt;</span>3<span class="tag">&lt;/say-as&gt;</span> in the queue.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Your code is <say-as interpret-as="digits">1234</say-as>.</speak>'>
+    <div class="example-title">Individual Digits <span class="badge">digits</span></div>
+    <div class="code-block">Your code is <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"digits"</span><span class="tag">&gt;</span>1234<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Call us at <say-as interpret-as="telephone">2025551234</say-as>.</speak>'>
+    <div class="example-title">Phone Number <span class="badge">telephone</span></div>
+    <div class="code-block">Call us at <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"telephone"</span><span class="tag">&gt;</span>2025551234<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Your appointment is <say-as interpret-as="date" format="mdy">01/15/2025</say-as>.</speak>'>
+    <div class="example-title">Date (MDY) <span class="badge">date</span></div>
+    <div class="code-block">Your appointment is <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"date"</span> <span class="attr">format</span>=<span class="val">"mdy"</span><span class="tag">&gt;</span>01/15/2025<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Your appointment is <say-as interpret-as="date" format="yyyymmdd">????0115</say-as>.</speak>'>
+    <div class="example-title">Date with wildcard <span class="badge">no year</span></div>
+    <div class="code-block">Your appointment is <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"date"</span> <span class="attr">format</span>=<span class="val">"yyyymmdd"</span><span class="tag">&gt;</span>????0115<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>The race time was <say-as interpret-as="time">1&apos;21&quot;</say-as>.</speak>'>
+    <div class="example-title">Time / Duration <span class="badge">time</span></div>
+    <div class="code-block">The race time was <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"time"</span><span class="tag">&gt;</span>1'21"<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>We are located at <say-as interpret-as="address">123 Main Street</say-as>.</speak>'>
+    <div class="example-title">Street Address <span class="badge">address</span></div>
+    <div class="code-block">We are located at <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"address"</span><span class="tag">&gt;</span>123 Main Street<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>You owe <say-as interpret-as="fraction">3+1/2</say-as> hours.</speak>'>
+    <div class="example-title">Fraction <span class="badge">fraction</span></div>
+    <div class="code-block">You owe <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"fraction"</span><span class="tag">&gt;</span>3+1/2<span class="tag">&lt;/say-as&gt;</span> hours.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>This call may contain <say-as interpret-as="expletive">bad words</say-as>.</speak>'>
+    <div class="example-title">Expletive Bleep <span class="badge">expletive</span></div>
+    <div class="code-block">This call may contain <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"expletive"</span><span class="tag">&gt;</span>bad words<span class="tag">&lt;/say-as&gt;</span>.</div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+</div>
+
+<!-- ═══ PHONEME ═══ -->
+<h2 id="phoneme-section">Phoneme (Pronunciation)</h2>
+<div class="card">
+  <p class="card-desc">Override pronunciation using IPA or X-SAMPA phonetic alphabets. Useful for names, brands, and technical terms Polly mispronounces.</p>
+  <div class="example" data-ssml="<speak>You say <phoneme alphabet=&quot;ipa&quot; ph=&quot;p&#x026A;&#x02C8;k&#x0251;&#x02D0;n&quot;>pecan</phoneme>. I say <phoneme alphabet=&quot;ipa&quot; ph=&quot;&#x02C8;pi.k&#x00E6;n&quot;>pecan</phoneme>.</speak>">
+    <div class="example-title">IPA — pecan <span class="badge">ipa</span></div>
+    <div class="code-block"><span class="tag">&lt;phoneme</span> <span class="attr">alphabet</span>=<span class="val">"ipa"</span> <span class="attr">ph</span>=<span class="val">"..."</span><span class="tag">&gt;</span>pecan<span class="tag">&lt;/phoneme&gt;</span></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml="<speak>The company <phoneme alphabet=&quot;ipa&quot; ph=&quot;&#x02C8;na&#x026A;.ki&quot;>Nike</phoneme> was founded in 1964.</speak>">
+    <div class="example-title">IPA — Nike <span class="badge">brand name</span></div>
+    <div class="code-block"><span class="tag">&lt;phoneme</span> <span class="attr">alphabet</span>=<span class="val">"ipa"</span> <span class="attr">ph</span>=<span class="val">"nai.ki"</span><span class="tag">&gt;</span>Nike<span class="tag">&lt;/phoneme&gt;</span></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml='<speak>Welcome to <sub alias="Acme Corporation">ACME Corp</sub>. Your reference is <say-as interpret-as="characters">XJ9</say-as>.</speak>'>
+    <div class="example-title">Sub + Say-As combo <span class="badge">real-world</span></div>
+    <div class="code-block"><span class="tag">&lt;sub</span> <span class="attr">alias</span>=<span class="val">"Acme Corporation"</span><span class="tag">&gt;</span>ACME Corp<span class="tag">&lt;/sub&gt;</span> + <span class="tag">&lt;say-as</span> <span class="attr">interpret-as</span>=<span class="val">"characters"</span><span class="tag">&gt;</span>XJ9<span class="tag">&lt;/say-as&gt;</span></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+  <div class="example" data-ssml="<speak>The word <w role=&quot;amazon:VB&quot;>read</w> is present tense. The word <w role=&quot;amazon:VBD&quot;>read</w> is past tense.</speak>">
+    <div class="example-title">Word Role — read <span class="badge">w tag</span></div>
+    <div class="code-block"><span class="tag">&lt;w</span> <span class="attr">role</span>=<span class="val">"amazon:VB"</span><span class="tag">&gt;</span>read<span class="tag">&lt;/w&gt;</span> vs <span class="tag">&lt;w</span> <span class="attr">role</span>=<span class="val">"amazon:VBD"</span><span class="tag">&gt;</span>read<span class="tag">&lt;/w&gt;</span></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
+  </div>
+</div>
+
 <!-- ═══ PITCH EXAMPLES ═══ -->
-<h2>Pitch Control</h2>
+<h2 id="pitch-section">Pitch Control</h2>
 <div class="card">
   <p class="card-desc">Adjust the tonality of speech up or down. Stay within 0.5x to 1.5x for natural results.</p>
   <div class="example" data-ssml='<speak><prosody pitch="+6st">The text will be spoken 6 semitones higher</prosody></speak>'>
@@ -2266,7 +2400,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 </div>
 
 <!-- ═══ RATE EXAMPLES ═══ -->
-<h2>Rate Control</h2>
+<h2 id="rate-section">Rate Control</h2>
 <div class="card">
   <p class="card-desc">Control the speed of speech using relative percentages, absolute percentages, or named constants.</p>
   <div class="example" data-ssml='<speak><prosody rate="-30%">This text will be spoken at a rate 30 percent slower</prosody></speak>'>
@@ -2292,7 +2426,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 </div>
 
 <!-- ═══ VOLUME EXAMPLES ═══ -->
-<h2>Volume Control</h2>
+<h2 id="volume-section">Volume Control</h2>
 <div class="card">
   <p class="card-desc">Adjust loudness using decibels, percentages, or named constants.</p>
   <div class="example" data-ssml='<speak>Normal text. <prosody volume="-15dB">This text is 15 decibels lower.</prosody></speak>'>
@@ -2308,7 +2442,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 </div>
 
 <!-- ═══ COMBINED ═══ -->
-<h2>Combined Attributes</h2>
+<h2 id="combined-section">Combined Attributes</h2>
 <div class="card">
   <div class="example" data-ssml='<speak><prosody pitch="-2st" rate="fast" volume="+3dB">This is a combined example with lower pitch, faster rate, and louder volume.</prosody></speak>'>
     <div class="example-title">Pitch + Rate + Volume <span class="badge" style="background:rgba(197,134,192,0.15);color:var(--purple)">combo</span></div>
@@ -2323,7 +2457,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 </div>
 
 <!-- ═══ LYNCH REVERSAL ═══ -->
-<h2 style="color:var(--red)">Red Room Reverser</h2>
+<h2 id="redroom-section" style="color:var(--red)">Red Room Reverser</h2>
 <div class="card" style="border-color:rgba(241,76,76,0.3)">
   <p class="card-desc">Recreate the eerie Red Room reversed-speech effect. Actors learned lines phonetically backwards, performed them, then the tape was played in reverse.</p>
 
@@ -2385,23 +2519,80 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 </div>
 
 <!-- ═══ QUICK REFERENCE ═══ -->
-<h2>Quick Reference</h2>
+<h2 id="ref-section">Complete SSML Reference</h2>
 <div class="card">
+  <p class="card-desc">All supported SSML tags with engine compatibility. Tags marked with an error icon will cause an API error if used with that engine.</p>
   <table class="ref-table">
-    <thead><tr><th>Attribute</th><th>Format</th><th>Example</th><th>Polly Support</th></tr></thead>
+    <thead><tr><th>Tag</th><th>Purpose</th><th>Standard</th><th>Neural</th><th>Long-form</th><th>Generative</th></tr></thead>
     <tbody>
-      <tr><td rowspan="4"><strong>pitch</strong></td><td>Semitones</td><td><code>+6st</code> / <code>-3st</code></td><td>Neural + Standard</td></tr>
-      <tr><td>Percentage</td><td><code>+20%</code> / <code>-40%</code></td><td>Neural + Standard</td></tr>
-      <tr><td>Hertz</td><td><code>+50Hz</code></td><td>Standard only</td></tr>
-      <tr><td>Constants</td><td><code>x-low</code> ... <code>x-high</code></td><td>Neural + Standard</td></tr>
-      <tr><td rowspan="3"><strong>rate</strong></td><td>Relative %</td><td><code>+70%</code> / <code>-30%</code></td><td>Neural + Standard</td></tr>
-      <tr><td>Absolute %</td><td><code>50%</code> - <code>200%</code></td><td>Standard (some)</td></tr>
-      <tr><td>Constants</td><td><code>x-slow</code> ... <code>x-fast</code></td><td>Neural + Standard</td></tr>
-      <tr><td rowspan="3"><strong>volume</strong></td><td>Decibels</td><td><code>+10dB</code> / <code>-15dB</code></td><td>Neural + Standard</td></tr>
-      <tr><td>Percentage</td><td><code>+50%</code></td><td>Limited</td></tr>
-      <tr><td>Constants</td><td><code>silent</code> ... <code>x-loud</code></td><td>Neural + Standard</td></tr>
+      <tr><td><code>&lt;speak&gt;</code></td><td>Root wrapper (required)</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>&lt;break&gt;</code></td><td>Pauses (strength or time)</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes*</td></tr>
+      <tr><td><code>&lt;p&gt;</code> / <code>&lt;s&gt;</code></td><td>Paragraph / sentence breaks</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>&lt;say-as&gt;</code></td><td>Numbers, dates, phone, spell-out</td><td>Yes</td><td>Partial</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>&lt;phoneme&gt;</code></td><td>IPA / X-SAMPA pronunciation</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Partial</td></tr>
+      <tr><td><code>&lt;sub&gt;</code></td><td>Substitution / alias</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>&lt;w&gt;</code></td><td>Part of speech (homographs)</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>&lt;lang&gt;</code></td><td>Foreign language pronunciation</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes*</td></tr>
+      <tr><td><code>&lt;mark&gt;</code></td><td>Named markers (metadata)</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+      <tr><td><code>&lt;emphasis&gt;</code></td><td>Stress words (volume+rate)</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
     </tbody>
   </table>
+
+  <h2 style="font-size:1em;border:none;margin:18px 0 8px">Prosody Attributes</h2>
+  <table class="ref-table">
+    <thead><tr><th>Attribute</th><th>Values</th><th>Example</th><th>Engine Support</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3"><strong>pitch</strong></td><td>Semitones</td><td><code>+6st</code> / <code>-3st</code></td><td rowspan="3">Standard only</td></tr>
+      <tr><td>Percentage</td><td><code>+20%</code> / <code>-40%</code></td></tr>
+      <tr><td>Constants</td><td><code>x-low</code> ... <code>x-high</code></td></tr>
+      <tr><td rowspan="2"><strong>rate</strong></td><td>Relative %</td><td><code>+70%</code> / <code>-30%</code></td><td rowspan="2">All engines</td></tr>
+      <tr><td>Constants</td><td><code>x-slow</code> ... <code>x-fast</code></td></tr>
+      <tr><td rowspan="2"><strong>volume</strong></td><td>Decibels</td><td><code>+10dB</code> / <code>-15dB</code></td><td rowspan="2">All engines</td></tr>
+      <tr><td>Constants</td><td><code>silent</code> ... <code>x-loud</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="font-size:1em;border:none;margin:18px 0 8px">Say-As Types</h2>
+  <table class="ref-table">
+    <thead><tr><th>interpret-as</th><th>Description</th><th>Example Input</th><th>Spoken As</th></tr></thead>
+    <tbody>
+      <tr><td><code>characters</code></td><td>Spell each letter</td><td>ABC</td><td>"A-B-C"</td></tr>
+      <tr><td><code>cardinal</code></td><td>Cardinal number</td><td>1234</td><td>"one thousand two hundred thirty-four"</td></tr>
+      <tr><td><code>ordinal</code></td><td>Ordinal number</td><td>3</td><td>"third"</td></tr>
+      <tr><td><code>digits</code></td><td>Each digit</td><td>1234</td><td>"one-two-three-four"</td></tr>
+      <tr><td><code>telephone</code></td><td>Phone number</td><td>2025551234</td><td>"two-oh-two, five-five-five..."</td></tr>
+      <tr><td><code>date</code></td><td>Date (with format attr)</td><td>01/15/2025</td><td>"January fifteenth, twenty twenty-five"</td></tr>
+      <tr><td><code>time</code></td><td>Duration</td><td>1'21"</td><td>"one minute, twenty-one seconds"</td></tr>
+      <tr><td><code>address</code></td><td>Street address</td><td>123 Main St</td><td>spoken as address</td></tr>
+      <tr><td><code>fraction</code></td><td>Fraction (use + for mixed)</td><td>3+1/2</td><td>"three and a half"</td></tr>
+      <tr><td><code>expletive</code></td><td>Beep/bleep</td><td>word</td><td>[bleep]</td></tr>
+      <tr><td><code>unit</code></td><td>Measurement</td><td>1/2inch</td><td>"half inch"</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="font-size:1em;border:none;margin:18px 0 8px">Amazon-Proprietary Tags</h2>
+  <table class="ref-table">
+    <thead><tr><th>Tag</th><th>Purpose</th><th>Engine</th></tr></thead>
+    <tbody>
+      <tr><td><code>&lt;amazon:domain name="news"&gt;</code></td><td>Newscaster speaking style</td><td>Select neural voices only</td></tr>
+      <tr><td><code>&lt;amazon:effect name="drc"&gt;</code></td><td>Dynamic range compression</td><td>Standard + Neural + Long-form</td></tr>
+      <tr><td><code>&lt;amazon:effect phonation="soft"&gt;</code></td><td>Soft speaking voice</td><td>Standard only</td></tr>
+      <tr><td><code>&lt;amazon:effect vocal-tract-length&gt;</code></td><td>Timbre control</td><td>Standard only</td></tr>
+      <tr><td><code>&lt;amazon:effect name="whispered"&gt;</code></td><td>Whispered speech</td><td>Standard only</td></tr>
+      <tr><td><code>&lt;amazon:auto-breaths&gt;</code></td><td>Breathing sounds</td><td>Standard only</td></tr>
+      <tr><td><code>&lt;prosody amazon:max-duration&gt;</code></td><td>Fit speech into time limit</td><td>Standard only</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="font-size:1em;border:none;margin:18px 0 8px">Gotchas</h2>
+  <div style="font-size:0.85em;opacity:0.85;line-height:1.8">
+    * <code>&lt;break time&gt;</code> is only partial for Generative; use <code>strength</code> instead.<br/>
+    * <code>&lt;lang&gt;</code> with Generative can only wrap full sentences, not individual words.<br/>
+    * <code>&lt;prosody&gt;</code> with Generative can only wrap full sentences.<br/>
+    * <code>&lt;say-as interpret-as="characters"&gt;</code> with Neural falls back to Standard voice (still billed as Neural).<br/>
+    * Using an unsupported tag causes an API error — it is NOT silently ignored.<br/>
+    * <code>&lt;prosody pitch&gt;</code> is Standard only — Neural, Long-form, and Generative ignore or error on it.
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
