@@ -132,8 +132,15 @@
         },
         "ivrPreview.helpersFile": {
           "oneOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "type": "string" } }
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           ],
           "default": "",
           "description": "Path(s) to custom Handlebars helpers JS file(s), relative to workspace root. Can be a single string or an array of paths."
@@ -196,6 +203,7 @@
     "compile": "npm run esbuild",
     "esbuild": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
     "watch": "npm run esbuild -- --watch",
+    "test": "mocha --require ts-node/register src/**/*.test.ts",
     "package": "vsce package",
     "vscode:prepublish": "npm run esbuild"
   },
@@ -205,9 +213,13 @@
   },
   "devDependencies": {
     "@types/handlebars": "^4.1.0",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.80.0",
+    "@vscode/test-electron": "^2.5.2",
     "esbuild": "^0.27.4",
+    "mocha": "^7.2.0",
+    "ts-node": "^10.9.2",
     "typescript": "^5.4.0"
   }
 }

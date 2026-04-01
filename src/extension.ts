@@ -2232,9 +2232,9 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="code-block" id="pg-ssml"></div>
 
   <div class="btn-row">
-    <button class="btn" id="pg-speak" onclick="speakPlayground()"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Speak with Polly</button>
-    <button class="btn btn-ghost" onclick="resetPlayground()">Reset</button>
-    <button class="btn btn-ghost" onclick="copyEl('pg-ssml')">Copy SSML</button>
+    <button class="btn" id="pg-speak" data-action="speakPlayground"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Speak with Polly</button>
+    <button class="btn btn-ghost" data-action="resetPlayground">Reset</button>
+    <button class="btn btn-ghost" data-action="copyEl" data-target="pg-ssml">Copy SSML</button>
     <div class="wave" id="pg-wave"><div class="bar" style="height:7px"></div><div class="bar" style="height:12px"></div><div class="bar" style="height:9px"></div><div class="bar" style="height:14px"></div><div class="bar" style="height:10px"></div></div>
   </div>
 </div>
@@ -2246,22 +2246,22 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="example" data-ssml='<speak><prosody pitch="+6st">The text will be spoken 6 semitones higher</prosody></speak>'>
     <div class="example-title">Semitones — Higher <span class="badge">+6st</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"+6st"</span><span class="tag">&gt;</span>The text will be spoken 6 semitones higher<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml='<speak><prosody pitch="-40%">The text will be spoken 40 percent lower</prosody></speak>'>
     <div class="example-title">Percentage — Lower <span class="badge">-40%</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"-40%"</span><span class="tag">&gt;</span>The text will be spoken 40 percent lower<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml="<speak><prosody pitch=&quot;x-low&quot;>I am speaking with an x-low constant pitch</prosody></speak>">
     <div class="example-title">Constant — x-low <span class="badge">x-low</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"x-low"</span><span class="tag">&gt;</span>I am speaking with an x-low constant pitch<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml="<speak><prosody pitch=&quot;x-high&quot;>I am speaking with an x-high constant pitch</prosody></speak>">
     <div class="example-title">Constant — x-high <span class="badge">x-high</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"x-high"</span><span class="tag">&gt;</span>I am speaking with an x-high constant pitch<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
 </div>
 
@@ -2272,22 +2272,22 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="example" data-ssml='<speak><prosody rate="-30%">This text will be spoken at a rate 30 percent slower</prosody></speak>'>
     <div class="example-title">Relative — Slower <span class="badge">-30%</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"-30%"</span><span class="tag">&gt;</span>This text will be spoken at a rate 30 percent slower<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml='<speak><prosody rate="+70%">This text will be spoken at a rate 70 percent faster</prosody></speak>'>
     <div class="example-title">Relative — Faster <span class="badge">+70%</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"+70%"</span><span class="tag">&gt;</span>This text will be spoken at a rate 70 percent faster<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml='<speak><prosody rate="slow">I speak slowly and with expression, wow!</prosody></speak>'>
     <div class="example-title">Constant — slow <span class="badge">slow</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"slow"</span><span class="tag">&gt;</span>I speak slowly and with expression, wow!<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml='<speak><prosody rate="x-fast">I speak faster and with expression, wow!</prosody></speak>'>
     <div class="example-title">Constant — x-fast <span class="badge">x-fast</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">rate</span>=<span class="val">"x-fast"</span><span class="tag">&gt;</span>I speak faster and with expression, wow!<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
 </div>
 
@@ -2298,12 +2298,12 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="example" data-ssml='<speak>Normal text. <prosody volume="-15dB">This text is 15 decibels lower.</prosody></speak>'>
     <div class="example-title">Decibels — Quieter <span class="badge">-15dB</span></div>
     <div class="code-block">Normal text. <span class="tag">&lt;prosody</span> <span class="attr">volume</span>=<span class="val">"-15dB"</span><span class="tag">&gt;</span>This text is 15 decibels lower.<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml='<speak><prosody volume="x-soft">x-soft.</prosody> <prosody volume="soft">soft.</prosody> <prosody volume="medium">medium.</prosody> <prosody volume="loud">loud.</prosody> <prosody volume="x-loud">x-loud.</prosody></speak>'>
     <div class="example-title">All Constants <span class="badge">comparison</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">volume</span>=<span class="val">"x-soft"</span><span class="tag">&gt;</span>x-soft<span class="tag">&lt;/prosody&gt;</span> ... <span class="tag">&lt;prosody</span> <span class="attr">volume</span>=<span class="val">"x-loud"</span><span class="tag">&gt;</span>x-loud<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
 </div>
 
@@ -2313,12 +2313,12 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="example" data-ssml='<speak><prosody pitch="-2st" rate="fast" volume="+3dB">This is a combined example with lower pitch, faster rate, and louder volume.</prosody></speak>'>
     <div class="example-title">Pitch + Rate + Volume <span class="badge" style="background:rgba(197,134,192,0.15);color:var(--purple)">combo</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"-2st"</span> <span class="attr">rate</span>=<span class="val">"fast"</span> <span class="attr">volume</span>=<span class="val">"+3dB"</span><span class="tag">&gt;</span>This is a combined example<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
   <div class="example" data-ssml='<speak><prosody pitch="+2st" rate="slow" volume="x-soft">This is a whisper effect</prosody></speak>'>
     <div class="example-title">Whisper Effect <span class="badge" style="background:rgba(197,134,192,0.15);color:var(--purple)">creative</span></div>
     <div class="code-block"><span class="tag">&lt;prosody</span> <span class="attr">pitch</span>=<span class="val">"+2st"</span> <span class="attr">rate</span>=<span class="val">"slow"</span> <span class="attr">volume</span>=<span class="val">"x-soft"</span><span class="tag">&gt;</span>This is a whisper effect<span class="tag">&lt;/prosody&gt;</span></div>
-    <div class="btn-row"><button class="btn" onclick="speakExample(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" onclick="copyExSSML(this)">Copy</button></div>
+    <div class="btn-row"><button class="btn" data-action="speakExample"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Polly</button><button class="btn btn-ghost" data-action="copyExSSML">Copy</button></div>
   </div>
 </div>
 
@@ -2354,9 +2354,9 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="code-block" id="redroom-ssml"></div>
 
   <div class="btn-row">
-    <button class="btn btn-red" id="redroom-btn" onclick="speakRedRoom()"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room Speak</button>
-    <button class="btn btn-ghost" onclick="speakRedRoomNormal()">Normal (compare)</button>
-    <button class="btn btn-ghost" onclick="copyEl('redroom-ssml')">Copy SSML</button>
+    <button class="btn btn-red" id="redroom-btn" data-action="speakRedRoom"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room Speak</button>
+    <button class="btn btn-ghost" data-action="speakRedRoomNormal">Normal (compare)</button>
+    <button class="btn btn-ghost" data-action="copyEl" data-target="redroom-ssml">Copy SSML</button>
     <div class="wave wave-red" id="redroom-wave"><div class="bar" style="height:7px"></div><div class="bar" style="height:12px"></div><div class="bar" style="height:9px"></div><div class="bar" style="height:14px"></div><div class="bar" style="height:10px"></div></div>
   </div>
 
@@ -2365,22 +2365,22 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
   <div class="example" data-redroom="I feel like I know her, but sometimes my arms bend back.">
     <div class="example-title">The Red Room <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">Twin Peaks</span></div>
     <div style="opacity:0.85;font-style:italic;margin:4px 0">"I feel like I know her, but sometimes my arms bend back."</div>
-    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+    <div class="btn-row"><button class="btn btn-red" data-action="speakRedRoomPreset"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
   </div>
   <div class="example" data-redroom="That gum you like is going to come back in style.">
     <div class="example-title">The Man From Another Place <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">Twin Peaks</span></div>
     <div style="opacity:0.85;font-style:italic;margin:4px 0">"That gum you like is going to come back in style."</div>
-    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+    <div class="btn-row"><button class="btn btn-red" data-action="speakRedRoomPreset"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
   </div>
   <div class="example" data-redroom="Where we are from, the birds sing a pretty song, and there is always music in the air.">
     <div class="example-title">The Birds Sing <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">Twin Peaks</span></div>
     <div style="opacity:0.85;font-style:italic;margin:4px 0">"Where we are from, the birds sing a pretty song, and there is always music in the air."</div>
-    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+    <div class="btn-row"><button class="btn btn-red" data-action="speakRedRoomPreset"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
   </div>
   <div class="example" data-redroom="Is it future, or is it past?">
     <div class="example-title">Future or Past <span class="badge" style="background:rgba(241,76,76,0.15);color:var(--red)">The Return</span></div>
     <div style="opacity:0.85;font-style:italic;margin:4px 0">"Is it future, or is it past?"</div>
-    <div class="btn-row"><button class="btn btn-red" onclick="speakRedRoomPreset(this)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
+    <div class="btn-row"><button class="btn btn-red" data-action="speakRedRoomPreset"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Red Room</button></div>
   </div>
 </div>
 
@@ -2518,7 +2518,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
     document.getElementById('rate-v').textContent = (+rSlider.value>=0?'+':'') + rSlider.value + '%';
     document.getElementById('vol-v').textContent = (+vSlider.value>=0?'+':'') + vSlider.value + 'dB';
     const ssml = getPlaygroundSSML();
-    document.getElementById('pg-ssml').innerHTML = '<span class="tag">&lt;speak&gt;</span>' + esc(ssml.replace(/<\\/?speak>/g, '')) + '<span class="tag">&lt;/speak&gt;</span>';
+    document.getElementById('pg-ssml').innerHTML = '<span class="tag">&lt;speak&gt;</span>' + esc(ssml.replace(/<[/]?speak>/g, '')) + '<span class="tag">&lt;/speak&gt;</span>';
   }
 
   pSlider.addEventListener('input', updatePg);
@@ -2556,7 +2556,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 
   function copyExSSML(btn) {
     var ssml = btn.closest('.example').getAttribute('data-ssml');
-    var inner = ssml.replace(/^<speak>/, '').replace(/<\/speak>$/, '');
+    var inner = ssml.replace(/^<speak>/, '').replace(/<[/]speak>$/, '');
     navigator.clipboard.writeText(inner).then(function() { showToast('Copied: ' + inner); });
   }
 
@@ -2583,7 +2583,7 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
 
   function updateRedRoom() {
     const ssml = getRedRoomSSML();
-    document.getElementById('redroom-ssml').innerHTML = '<span class="tag">&lt;speak&gt;</span>' + esc(ssml.replace(/<\\/?speak>/g,'')) + '<span class="tag">&lt;/speak&gt;</span>';
+    document.getElementById('redroom-ssml').innerHTML = '<span class="tag">&lt;speak&gt;</span>' + esc(ssml.replace(/<[/]?speak>/g,'')) + '<span class="tag">&lt;/speak&gt;</span>';
   }
 
   document.getElementById('redroom-text').addEventListener('input', updateRedRoom);
@@ -2629,6 +2629,22 @@ function buildProsodyDemoHtml(cfg: IvrConfig): string {
     } catch(e) { showToast('Error: ' + e.message); }
     btnDone(btn);
   }
+
+  // Event delegation — VS Code webview CSP blocks inline onclick handlers
+  document.body.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    switch(btn.dataset.action) {
+      case 'speakPlayground': speakPlayground(); break;
+      case 'resetPlayground': resetPlayground(); break;
+      case 'copyEl': copyEl(btn.dataset.target); break;
+      case 'speakExample': speakExample(btn); break;
+      case 'copyExSSML': copyExSSML(btn); break;
+      case 'speakRedRoom': speakRedRoom(); break;
+      case 'speakRedRoomNormal': speakRedRoomNormal(); break;
+      case 'speakRedRoomPreset': speakRedRoomPreset(btn); break;
+    }
+  });
 </script>
 
 </body>
