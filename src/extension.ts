@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import Handlebars from 'handlebars';
+
 import {
   PollyClient,
   SynthesizeSpeechCommand,
@@ -28,7 +29,25 @@ interface IvrConfig {
   showRenderedScript: boolean;
 }
 
-type PreviewMode = 'document' | 'selection';
+type PreviewMode = 'document' | 'selection' | 'all-languages';
+
+interface LangBlock {
+  langCode: string;
+  content: string;
+}
+
+interface SynthesizedLangBlock extends LangBlock {
+  voiceId: string;
+  base64Audio: string;
+}
+
+// ─── Default voice per language (used when synthesizing lang blocks) ──────────
+
+const DEFAULT_LANG_VOICES: Record<string, { voiceId: string; engine: string }> = {
+  'en-US': { voiceId: 'Matthew', engine: 'neural' },
+  'es-US': { voiceId: 'Lupe', engine: 'neural' },
+  'en-GB': { voiceId: 'Amy', engine: 'neural' },
+};
 
 // ─── Module-level panel cache (one panel at a time) ───────────────────────────
 
@@ -79,6 +98,9 @@ export function activate(context: vscode.ExtensionContext) {
     ),
     vscode.commands.registerCommand('ivrPreview.helperDocs', () =>
       showHelperDocs(context)
+    ),
+    vscode.commands.registerCommand('ivrPreview.previewAllLanguages', () =>
+      runMultiLangPreview(context)
     )
   );
 }
@@ -223,12 +245,22 @@ function renderTemplate(
   cfg: IvrConfig,
   workspaceRoot: string
 ): string | null {
-  // Fresh Handlebars instance per render to avoid helper accumulation
   const hbs = Handlebars.create();
   loadHelpers(cfg, workspaceRoot, hbs);
 
+  // Preprocess: convert {{#lang "xx-XX"}}...{{/lang}} into comment markers
+  // BEFORE Handlebars compiles, so no helper registration is needed
+  let preprocessed = rawText.replace(
+    /\{\{#lang\s+["']([^"']+)["']\s*\}\}/g,
+    '<!--LANG:$1-->'
+  );
+  preprocessed = preprocessed.replace(
+    /\{\{\/lang\}\}/g,
+    '<!--/LANG-->'
+  );
+
   try {
-    const template = hbs.compile(rawText);
+    const template = hbs.compile(preprocessed);
     let rendered = template(payload);
 
     // Optionally wrap in SSML speak tags
@@ -254,6 +286,24 @@ function normalizeSsml(ssml: string): string {
     .replace(/<\/s>\s*<\/s>/gi, '</s>');
 }
 
+// ─── Language Block Extraction ───────────────────────────────────────────────
+
+function extractLangBlocks(rendered: string): LangBlock[] {
+  const blocks: LangBlock[] = [];
+  const re = /<!--LANG:([\w-]+)-->([\s\S]*?)<!--\/LANG-->/g;
+  let match;
+  while ((match = re.exec(rendered)) !== null) {
+    blocks.push({ langCode: match[1], content: match[2].trim() });
+  }
+  return blocks;
+}
+
+function hasLangBlocks(rendered: string): boolean {
+  return /<!--LANG:[\w-]+-->/.test(rendered);
+}
+
+// ─── Polly Synthesizer ────────────────────────────────────────────────────────
+
 async function synthesize(renderedText: string, cfg: IvrConfig): Promise<Buffer | null> {
   const pollyClientConfig: ConstructorParameters<typeof PollyClient>[0] = {
     region: cfg.region,
@@ -268,8 +318,18 @@ async function synthesize(renderedText: string, cfg: IvrConfig): Promise<Buffer 
 
   const polly = new PollyClient(pollyClientConfig);
 
-  // Detect SSML — strip BOM and whitespace
-  const stripped = renderedText.replace(/^\uFEFF/, '').trim();
+  // Detect SSML — strip BOM, lang-block comment markers, and whitespace.
+  // Without this, bilingual templates rendered with {{#lang}} blocks leave
+  // <!--LANG:xx-XX--> markers in front of <speak>, defeating auto-detect and
+  // causing Polly to pronounce the raw SSML tags.
+  let stripped = renderedText
+    .replace(/^\uFEFF/, '')
+    .replace(/<!--LANG:[\w-]+-->/g, '')
+    .replace(/<!--\/LANG-->/g, '')
+    .trim();
+  // If multiple <speak> blocks remain (multi-lang), keep only the first.
+  const speakMatch = stripped.match(/<speak[\s>][\s\S]*?<\/speak>/i);
+  if (speakMatch) stripped = speakMatch[0];
   const isSSML = cfg.ssmlAutoDetect && /^<speak[\s>]/i.test(stripped);
   const textToSend = isSSML ? normalizeSsml(stripped) : renderedText;
 
@@ -382,6 +442,15 @@ async function runPreview(context: vscode.ExtensionContext, mode: PreviewMode) {
   const rendered = renderTemplate(rawText, payload, cfg, workspaceRoot);
   if (!rendered) return;
 
+  // If the template contains {{#lang}} blocks, route to the multi-language
+  // preview so each block is synthesized individually with its own voice.
+  // Otherwise the LANG comment markers prevent SSML auto-detection and Polly
+  // ends up reading the raw <speak> tags aloud.
+  if (hasLangBlocks(rendered)) {
+    await runMultiLangPreview(context);
+    return;
+  }
+
   // Synthesize
   let audioBuffer: Buffer | null = null as Buffer | null;
   await vscode.window.withProgress(
@@ -401,6 +470,81 @@ async function runPreview(context: vscode.ExtensionContext, mode: PreviewMode) {
   openOrReusePanel(context, base64, rendered, cfg, mode);
 }
 
+// ─── Multi-Language Preview Runner ───────────────────────────────────────────
+
+async function runMultiLangPreview(context: vscode.ExtensionContext) {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    vscode.window.showErrorMessage('IVR Preview: No active editor.');
+    return;
+  }
+
+  const workspaceRoot = getWorkspaceRoot();
+  if (!workspaceRoot) {
+    vscode.window.showErrorMessage('IVR Preview: No workspace folder open.');
+    return;
+  }
+
+  const cfg = getConfig();
+  const rawText = editor.document.getText();
+  const payload = loadPayload(cfg, workspaceRoot);
+  const rendered = renderTemplate(rawText, payload, cfg, workspaceRoot);
+  if (!rendered) return;
+
+  const blocks = extractLangBlocks(rendered);
+  if (blocks.length === 0) {
+    vscode.window.showWarningMessage(
+      'IVR Preview: No {{#lang}} blocks found. Use {{#lang "en-US"}}...{{/lang}} to define language sections.'
+    );
+    return;
+  }
+
+  // Synthesize each language block with its default voice
+  const synthesized: SynthesizedLangBlock[] = [];
+
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: 'IVR Preview: Synthesizing all languages…',
+      cancellable: false,
+    },
+    async (progress) => {
+      for (let i = 0; i < blocks.length; i++) {
+        const block = blocks[i];
+        const langVoice = DEFAULT_LANG_VOICES[block.langCode] || { voiceId: cfg.voiceId, engine: cfg.engine };
+
+        progress.report({
+          message: `${block.langCode} — ${langVoice.voiceId} (${i + 1}/${blocks.length})`,
+          increment: (100 / blocks.length),
+        });
+
+        const blockCfg: IvrConfig = {
+          ...cfg,
+          voiceId: langVoice.voiceId,
+          engine: langVoice.engine,
+          languageCode: block.langCode,
+        };
+
+        const audioBuffer = await synthesize(block.content, blockCfg);
+        if (audioBuffer) {
+          synthesized.push({
+            ...block,
+            voiceId: langVoice.voiceId,
+            base64Audio: audioBuffer.toString('base64'),
+          });
+        }
+      }
+    }
+  );
+
+  if (synthesized.length === 0) {
+    vscode.window.showErrorMessage('IVR Preview: All language blocks failed to synthesize.');
+    return;
+  }
+
+  openOrReusePanel(context, null, rendered, cfg, 'all-languages', synthesized);
+}
+
 // ─── Webview Panel ────────────────────────────────────────────────────────────
 
 function openOrReusePanel(
@@ -408,7 +552,8 @@ function openOrReusePanel(
   base64Audio: string | null,
   renderedText: string,
   cfg: IvrConfig,
-  mode?: PreviewMode
+  mode?: PreviewMode,
+  langBlocks?: SynthesizedLangBlock[]
 ) {
   if (previewPanel) {
     previewPanel.reveal(vscode.ViewColumn.Beside);
@@ -424,7 +569,11 @@ function openOrReusePanel(
     }, null, context.subscriptions);
   }
 
-  previewPanel.webview.html = buildWebviewHtml(base64Audio, renderedText, cfg, mode);
+  if (mode === 'all-languages' && langBlocks?.length) {
+    previewPanel.webview.html = buildMultiLangWebviewHtml(langBlocks, cfg);
+  } else {
+    previewPanel.webview.html = buildWebviewHtml(base64Audio, renderedText, cfg, mode);
+  }
 }
 
 // ─── Webview HTML ─────────────────────────────────────────────────────────────
@@ -435,13 +584,20 @@ function buildWebviewHtml(
   cfg: IvrConfig,
   mode?: PreviewMode
 ): string {
-  const isSSML = cfg.ssmlAutoDetect && renderedText.trim().startsWith('<speak>');
+  // Strip {{#lang}} comment markers so SSML auto-detect & transcript work
+  // even when the renderer leaves <!--LANG:xx-XX--> wrappers around <speak>.
+  const cleanedText = renderedText
+    .replace(/<!--LANG:[\w-]+-->/g, '')
+    .replace(/<!--\/LANG-->/g, '')
+    .trim();
+  const isSSML = cfg.ssmlAutoDetect && cleanedText.startsWith('<speak>');
   const modeLabel = mode === 'selection' ? 'Selection' : mode === 'document' ? 'Full Document' : 'Rendered';
+  const transcript = isSSML ? ssmlToTranscript(cleanedText) : cleanedText;
   const charCount = renderedText.length;
-  const wordCount = renderedText.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
+  const wordCount = transcript.split(/\s+/).filter(Boolean).length;
 
   // Escape for safe HTML display
-  const safeText = escapeHtml(renderedText);
+  const safeText = escapeHtml(transcript);
 
   const audioSection = base64Audio
     ? `
@@ -689,6 +845,322 @@ function buildWebviewHtml(
       t.textContent = msg;
       t.classList.add('show');
       setTimeout(() => t.classList.remove('show'), 1800);
+    }
+  </script>
+</body>
+</html>`;
+}
+
+// ─── Multi-Language Webview HTML ─────────────────────────────────────────────
+
+const LANG_LABELS: Record<string, string> = {
+  'en-US': 'English (US)',
+  'es-US': 'Spanish (US)',
+  'en-GB': 'English (UK)',
+  'de-DE': 'German',
+  'fr-FR': 'French',
+  'ja-JP': 'Japanese',
+};
+
+const LANG_FLAGS: Record<string, string> = {
+  'en-US': '🇺🇸',
+  'es-US': '🇲🇽',
+  'en-GB': '🇬🇧',
+  'de-DE': '🇩🇪',
+  'fr-FR': '🇫🇷',
+  'ja-JP': '🇯🇵',
+};
+
+function buildMultiLangWebviewHtml(blocks: SynthesizedLangBlock[], cfg: IvrConfig): string {
+  const langSections = blocks.map((block, i) => {
+    const isSSML = cfg.ssmlAutoDetect && block.content.trim().startsWith('<speak>');
+    const transcript = isSSML ? ssmlToTranscript(block.content) : block.content;
+    const safeText = escapeHtml(transcript);
+    const charCount = block.content.length;
+    const wordCount = transcript.split(/\s+/).filter(Boolean).length;
+    const flag = LANG_FLAGS[block.langCode] || '🌐';
+    const label = LANG_LABELS[block.langCode] || block.langCode;
+    const playerId = `player-${i}`;
+    const rateId = `rate-${i}`;
+
+    return `
+    <div class="lang-block" data-lang="${escapeHtml(block.langCode)}">
+      <div class="lang-header">
+        <h3>${flag} ${escapeHtml(label)}</h3>
+        <div class="badge-row">
+          <span class="badge lang-badge">${escapeHtml(block.langCode)}</span>
+          <span class="badge ${cfg.engine === 'neural' ? 'neural' : ''}">${escapeHtml(block.voiceId)}</span>
+          ${isSSML ? '<span class="badge ssml">SSML</span>' : ''}
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <span><strong>${charCount.toLocaleString()}</strong> chars</span>
+        <span><strong>${wordCount.toLocaleString()}</strong> words</span>
+      </div>
+
+      <div class="section-label">Playback</div>
+      <div class="audio-wrap">
+        <audio id="${playerId}" controls>
+          <source src="data:audio/mpeg;base64,${block.base64Audio}" type="audio/mpeg" />
+        </audio>
+      </div>
+      <div class="controls">
+        <button data-action="restart" data-player="${playerId}">⏮ Restart</button>
+        <button data-action="slower" data-player="${playerId}">🐢 Slower</button>
+        <button data-action="faster" data-player="${playerId}">🐇 Faster</button>
+        <span id="${rateId}" class="rate-badge">1.0×</span>
+      </div>
+
+      ${cfg.showRenderedScript ? `
+      <div class="section-label">
+        Rendered Script
+        <span class="copy-btn" data-action="copy" data-target="script-${i}">📋 Copy</span>
+      </div>
+      <div class="transcript ${isSSML ? 'ssml' : ''}" id="script-${i}">${safeText}</div>` : ''}
+    </div>`;
+  }).join('\n');
+
+  // "Play All" button logic: plays each audio in sequence
+  const playerIds = blocks.map((_, i) => `player-${i}`);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IVR Preview — All Languages</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--vscode-font-family, -apple-system, sans-serif);
+      font-size: var(--vscode-font-size, 13px);
+      color: var(--vscode-foreground);
+      background: var(--vscode-editor-background);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .header-card {
+      max-width: 720px;
+      margin: 0 auto 16px;
+      border: 1px solid var(--vscode-panel-border, #444);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .header-card .card-header {
+      background: var(--vscode-titleBar-activeBackground, #2d2d2d);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header-card .card-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--vscode-titleBar-activeForeground, #fff);
+    }
+
+    .play-all-bar {
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-play-all {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 16px;
+      border: none;
+      border-radius: 6px;
+      background: var(--vscode-button-background, #0e639c);
+      color: var(--vscode-button-foreground, #fff);
+      cursor: pointer;
+    }
+    .btn-play-all:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
+
+    .lang-block {
+      max-width: 720px;
+      margin: 0 auto 20px;
+      border: 1px solid var(--vscode-panel-border, #444);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lang-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .lang-header h3 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--vscode-badge-background, #444);
+      color: var(--vscode-badge-foreground, #ccc);
+    }
+    .badge.ssml { background: #4a3f1a; color: #f0c060; }
+    .badge.neural { background: #1a3a4a; color: #60c0f0; }
+    .badge.lang-badge { background: #3a1a4a; color: #c080f0; }
+
+    .section-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--vscode-descriptionForeground, #888);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .audio-wrap audio { width: 100%; accent-color: var(--vscode-textLink-foreground, #4ec9b0); }
+
+    .controls {
+      display: flex; align-items: center; gap: 8px; margin-top: 4px;
+    }
+    .controls button {
+      font-size: 12px; padding: 4px 10px;
+      border: 1px solid var(--vscode-button-border, #555); border-radius: 4px;
+      background: var(--vscode-button-secondaryBackground, #3a3a3a);
+      color: var(--vscode-button-secondaryForeground, #ccc); cursor: pointer;
+    }
+    .controls button:hover { background: var(--vscode-button-secondaryHoverBackground, #4a4a4a); }
+
+    .rate-badge { font-size: 12px; font-weight: 600; color: var(--vscode-textLink-foreground, #4ec9b0); }
+
+    .meta-row {
+      display: flex; gap: 16px; font-size: 12px;
+      color: var(--vscode-descriptionForeground, #888);
+    }
+    .meta-row span strong { color: var(--vscode-foreground); }
+
+    .transcript {
+      background: var(--vscode-input-background, #1e1e1e);
+      border: 1px solid var(--vscode-input-border, #3c3c3c);
+      border-radius: 6px; padding: 14px;
+      font-size: 13px; line-height: 1.7;
+      white-space: pre-wrap; word-break: break-word;
+      max-height: 300px; overflow-y: auto;
+      font-family: var(--vscode-editor-font-family, 'Courier New', monospace);
+    }
+    .transcript.ssml { border-left: 3px solid #f0c060; }
+
+    .copy-btn {
+      cursor: pointer; font-size: 11px;
+      color: var(--vscode-textLink-foreground, #4ec9b0);
+      text-transform: none; letter-spacing: 0; font-weight: normal;
+    }
+    .copy-btn:hover { text-decoration: underline; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: var(--vscode-notificationCenterHeader-background, #2d2d2d);
+      color: var(--vscode-foreground);
+      border: 1px solid var(--vscode-panel-border, #444);
+      padding: 8px 14px; border-radius: 6px; font-size: 12px;
+      opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="header-card">
+    <div class="card-header">
+      <h2>🌐 IVR Preview — All Languages</h2>
+      <div class="badge-row">
+        <span class="badge">${blocks.length} language${blocks.length !== 1 ? 's' : ''}</span>
+        <span class="badge">${escapeHtml(cfg.engine)}</span>
+      </div>
+    </div>
+    <div class="play-all-bar">
+      <button class="btn-play-all" id="play-all-btn">▶ Play All Languages</button>
+      <span id="play-all-status" style="font-size:12px;color:var(--vscode-descriptionForeground,#888)"></span>
+    </div>
+  </div>
+
+  ${langSections}
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const playerIds = ${JSON.stringify(playerIds)};
+
+    // Play All — sequential playback
+    document.getElementById('play-all-btn').addEventListener('click', function() {
+      let idx = 0;
+      const status = document.getElementById('play-all-status');
+
+      function playNext() {
+        if (idx >= playerIds.length) {
+          status.textContent = 'Done';
+          return;
+        }
+        const audio = document.getElementById(playerIds[idx]);
+        const langBlock = audio.closest('.lang-block');
+        const langCode = langBlock ? langBlock.dataset.lang : '';
+        status.textContent = 'Playing ' + langCode + ' (' + (idx + 1) + '/' + playerIds.length + ')';
+        audio.currentTime = 0;
+        audio.play();
+        audio.onended = function() {
+          idx++;
+          playNext();
+        };
+      }
+      playNext();
+    });
+
+    // Delegated event handlers
+    document.addEventListener('click', function(e) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const playerId = btn.dataset.player;
+      const target = btn.dataset.target;
+
+      if (action === 'restart' && playerId) {
+        const a = document.getElementById(playerId);
+        if (a) { a.currentTime = 0; a.play(); }
+      } else if (action === 'slower' && playerId) {
+        adjustRate(playerId, -0.25);
+      } else if (action === 'faster' && playerId) {
+        adjustRate(playerId, 0.25);
+      } else if (action === 'copy' && target) {
+        const el = document.getElementById(target);
+        if (el) {
+          navigator.clipboard.writeText(el.innerText).then(function() { showToast('Copied!'); });
+        }
+      }
+    });
+
+    function adjustRate(playerId, delta) {
+      const audio = document.getElementById(playerId);
+      if (!audio) return;
+      audio.playbackRate = Math.min(2.0, Math.max(0.25, audio.playbackRate + delta));
+      const rateId = playerId.replace('player-', 'rate-');
+      const rateEl = document.getElementById(rateId);
+      if (rateEl) rateEl.textContent = audio.playbackRate.toFixed(2) + '\\u00d7';
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(function() { t.classList.remove('show'); }, 1800);
     }
   </script>
 </body>
@@ -1049,6 +1521,18 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+/** Strip SSML tags and collapse whitespace to produce a human-readable transcript. */
+function ssmlToTranscript(ssml: string): string {
+  return ssml
+    .replace(/<break\s[^>]*\/?\s*>/gi, '\n')        // <break> → newline
+    .replace(/<\/?speak>/gi, '')                       // remove <speak>
+    .replace(/<\/?s>/gi, '')                           // remove <s> sentence tags
+    .replace(/<[^>]+>/g, '')                           // strip all remaining tags
+    .replace(/[ \t]+/g, ' ')                           // collapse horizontal whitespace
+    .replace(/\n\s*\n/g, '\n')                         // collapse blank lines
+    .trim();
 }
 
 // ─── Helper Documentation Panel ──────────────────────────────────────────────

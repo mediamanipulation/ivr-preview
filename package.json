@@ -2,7 +2,7 @@
   "name": "ivr-preview",
   "displayName": "IVR Preview — Handlebars + Polly",
   "description": "Render Handlebars IVR/Autocall scripts and preview them via Amazon Polly TTS directly in VS Code",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "your-publisher-id",
   "repository": {
     "type": "git",
@@ -83,6 +83,11 @@
         "command": "ivrPreview.helperDocs",
         "title": "IVR Preview: 📚 Helper Documentation",
         "category": "IVR Preview"
+      },
+      {
+        "command": "ivrPreview.previewAllLanguages",
+        "title": "IVR Preview: 🌐 Play All Languages",
+        "category": "IVR Preview"
       }
     ],
     "keybindings": [
@@ -103,6 +108,12 @@
         "key": "ctrl+shift+r",
         "mac": "cmd+shift+r",
         "when": "editorTextFocus"
+      },
+      {
+        "command": "ivrPreview.previewAllLanguages",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l",
+        "when": "editorTextFocus"
       }
     ],
     "menus": {
@@ -119,6 +130,10 @@
         {
           "command": "ivrPreview.showRendered",
           "group": "ivrPreview@3"
+        },
+        {
+          "command": "ivrPreview.previewAllLanguages",
+          "group": "ivrPreview@4"
         }
       ]
     },

@@ -1,0 +1,35 @@
+{{#lang "en-US"}}
+<speak>
+  Hello, {{callerName}}.
+  <break time="300ms"/>
+
+  Your account number is {{{spellDigits accountNumber}}}.
+  <break time="200ms"/>
+
+  Your current balance is {{{speakCurrency balance}}}, due on {{dueDate}}.
+  <break time="300ms"/>
+
+  To speak with an agent, call us at {{{speakPhone callbackNumber}}}.
+  <break time="500ms"/>
+
+  Thank you for choosing our services. Goodbye.
+</speak>
+{{/lang}}
+
+{{#lang "es-US"}}
+<speak>
+  Hola, {{callerName}}.
+  <break time="300ms"/>
+
+  Su numero de cuenta es {{{spellDigits accountNumber}}}.
+  <break time="200ms"/>
+
+  Su saldo actual es {{{speakCurrency balance}}}, con vencimiento el {{dueDate}}.
+  <break time="300ms"/>
+
+  Para hablar con un agente, llamenos al {{{speakPhone callbackNumber}}}.
+  <break time="500ms"/>
+
+  Gracias por elegir nuestros servicios. Adios.
+</speak>
+{{/lang}}
